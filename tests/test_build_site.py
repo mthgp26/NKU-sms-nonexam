@@ -155,6 +155,18 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(file["remark"], "省身班使用另一本。")
         self.assertEqual(file["note"], "大类班教材。")
 
+    def test_file_metadata_keys_preserve_fullwidth_punctuation(self) -> None:
+        self.temp.file("课程/泛函分析（第三版） (刘炳初).pdf")
+        self.temp.file(
+            "课程/_notes.json",
+            json.dumps(
+                {"泛函分析（第三版） (刘炳初).pdf": {"tag": "教材"}},
+                ensure_ascii=False,
+            ).encode(),
+        )
+        courses = build_site.scan_courses(self.temp.materials)
+        self.assertEqual(courses[0]["files"][0]["tag"], "教材")
+
     def test_unknown_file_metadata_field_is_an_error(self) -> None:
         self.temp.file("课程/a.pdf")
         self.temp.file(

@@ -247,7 +247,10 @@ def load_file_metadata(path: Path) -> dict[str, dict[str, str]]:
     for raw_name, raw_value in data.items():
         if not isinstance(raw_name, str) or not raw_name.strip():
             raise BuildError(f"{display_path(path)} 的文件名必须是非空字符串")
-        name = normalize(raw_name).replace("\\", "/").lstrip("/")
+        # Keep the filename byte-for-byte (only normalising separators); NFKC
+        # would turn full-width punctuation such as （） into ASCII and stop
+        # the key from matching the actual file name.
+        name = raw_name.strip().replace("\\", "/").lstrip("/")
         if isinstance(raw_value, str):
             values = {"note": raw_value}
         elif isinstance(raw_value, dict):
