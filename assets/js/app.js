@@ -179,7 +179,7 @@
     const tokens = tokenize(keyword);
     if (!tokens.length) return [];
     return course.files.filter((file) => {
-      const text = normalize(file.title);
+      const text = normalize(`${file.title} ${file.note || ""}`);
       return tokens.every((token) => text.includes(token));
     });
   }
@@ -236,7 +236,7 @@
     const fileMatches = [];
     courses.forEach((course) => {
       course.files.forEach((file) => {
-        const text = normalize(file.title);
+        const text = normalize(`${file.title} ${file.note || ""}`);
         if (tokens.every((token) => text.includes(token))) {
           fileMatches.push({ course, file });
         }

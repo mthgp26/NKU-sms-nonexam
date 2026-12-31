@@ -116,6 +116,38 @@ class ScanTests(unittest.TestCase):
         courses = build_site.scan_courses(self.temp.materials)
         self.assertEqual(len({course["id"] for course in courses}), 2)
 
+    def test_file_notes_are_attached_and_notes_file_is_hidden(self) -> None:
+        self.temp.file("课程/a.pdf")
+        self.temp.file("课程/notes/b.jpg")
+        self.temp.file(
+            "课程/_notes.json",
+            json.dumps(
+                {"a.pdf": "期中复习笔记", "notes/b.jpg": "反例整理"},
+                ensure_ascii=False,
+            ).encode(),
+        )
+        courses = build_site.scan_courses(self.temp.materials)
+        self.assertEqual([file["note"] for file in courses[0]["files"]], ["期中复习笔记", "反例整理"])
+        self.assertNotIn("_notes.json", [file["title"] for file in courses[0]["files"]])
+
+    def test_note_over_fifty_characters_is_an_error(self) -> None:
+        self.temp.file("课程/a.pdf")
+        self.temp.file(
+            "课程/_notes.json",
+            json.dumps({"a.pdf": "字" * 51}, ensure_ascii=False).encode(),
+        )
+        with self.assertRaises(build_site.BuildError):
+            build_site.scan_courses(self.temp.materials)
+
+    def test_note_for_missing_file_is_an_error(self) -> None:
+        self.temp.file("课程/a.pdf")
+        self.temp.file(
+            "课程/_notes.json",
+            json.dumps({"missing.pdf": "备注"}, ensure_ascii=False).encode(),
+        )
+        with self.assertRaises(build_site.BuildError):
+            build_site.scan_courses(self.temp.materials)
+
 
 class RenderTests(unittest.TestCase):
     @classmethod
@@ -174,6 +206,21 @@ class RenderTests(unittest.TestCase):
         page = build_site.render_site(self.template, self.config, courses)
         for ext in ("PDF", "PNG", "DOCX", "PPTX", "ZIP"):
             self.assertIn(f"[{ext}]", page)
+
+    def test_file_note_renders_with_tooltip_and_is_searchable(self) -> None:
+        self.temp.file("课程/a.pdf")
+        self.temp.file(
+            "课程/_notes.json",
+            json.dumps({"a.pdf": "重点<内容>"}, ensure_ascii=False).encode(),
+        )
+        courses = build_site.scan_courses(self.temp.materials)
+        page = build_site.render_site(self.template, self.config, courses)
+
+        self.assertIn('class="file-note"', page)
+        self.assertIn('title="重点&lt;内容&gt;"', page)
+        self.assertIn("注：重点&lt;内容&gt;", page)
+        data_text = page.split('<script id="search-data" type="application/json">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(data_text)["courses"][0]["files"][0]["note"], "重点<内容>")
 
     def test_course_description_and_html_are_escaped(self) -> None:
         self.temp.file("课程/a.pdf")

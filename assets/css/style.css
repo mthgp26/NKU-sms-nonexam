@@ -335,6 +335,21 @@ code {
   white-space: nowrap;
 }
 
+.file-note {
+  display: block;
+  max-width: 100%;
+  margin: 3px 0 2px 2px;
+  padding-left: 8px;
+  overflow: hidden;
+  color: #66717a;
+  border-left: 2px solid #c9d0d7;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
+}
+
 .file.is-match,
 .file:target {
   background: var(--highlight);

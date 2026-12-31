@@ -4,7 +4,8 @@
 Each direct subdirectory of ``materials/`` is a course section.  Files can be
 placed anywhere inside a course directory; original filenames are preserved.
 An optional ``_course.json`` in a course directory can set the display title,
-description, search aliases and sort order.  The contributor list is read from
+description, search aliases and sort order.  An optional ``_notes.json`` can
+attach a short note to individual files.  The contributor list is read from
 the hand-editable ``CONTRIBUTORS.md``.
 
 The site is generated into ``_site/``.  GitHub Actions uploads that directory
@@ -35,6 +36,8 @@ SITE_DIR = ROOT / "_site"
 
 DEFAULT_ORDER = 10000
 COURSE_META_NAME = "_course.json"
+FILE_NOTES_NAME = "_notes.json"
+MAX_FILE_NOTE_CHARS = 50
 MAX_CONTRIBUTOR_NAME = 80
 CONTRIBUTOR_LINK_RE = re.compile(r"^\[([^\]]+)\]\((https?://[^\s)]+)\)$")
 
@@ -202,6 +205,40 @@ def load_course_metadata(path: Path) -> dict[str, Any]:
     }
 
 
+def load_file_notes(path: Path) -> dict[str, str]:
+    """Read a course's optional ``_notes.json`` file.
+
+    The mapping key is a file path relative to the course directory.  Notes
+    are single-line strings of at most 50 characters; longer values fail the
+    build so a PR cannot accidentally publish an invalid annotation.
+    """
+    if not path.exists():
+        return {}
+    try:
+        with path.open(encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError) as error:
+        raise BuildError(f"{display_path(path)} 不是有效的 JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise BuildError(f"{display_path(path)} 必须是一个 JSON 对象")
+
+    notes: dict[str, str] = {}
+    for raw_name, raw_note in data.items():
+        if not isinstance(raw_name, str) or not raw_name.strip() or not isinstance(raw_note, str):
+            raise BuildError(f"{display_path(path)} 的键和值都必须是字符串")
+        name = normalize(raw_name).replace("\\", "/").lstrip("/")
+        note = re.sub(r"\s+", " ", normalize(raw_note)).strip()
+        if not name or not note:
+            continue
+        if len(note) > MAX_FILE_NOTE_CHARS:
+            raise BuildError(
+                f"{display_path(path)} 中 {name!r} 的备注有 {len(note)} 个字符，"
+                f"超过 {MAX_FILE_NOTE_CHARS} 字限制"
+            )
+        notes[name] = note
+    return notes
+
+
 def _iter_course_files(course_dir: Path) -> list[Path]:
     files: list[Path] = []
     for path in course_dir.rglob("*"):
@@ -210,7 +247,7 @@ def _iter_course_files(course_dir: Path) -> list[Path]:
         relative = path.relative_to(course_dir)
         if any(part.startswith(".") for part in relative.parts):
             continue
-        if relative.as_posix() == COURSE_META_NAME:
+        if relative.as_posix() in {COURSE_META_NAME, FILE_NOTES_NAME}:
             continue
         files.append(path)
     files.sort(key=lambda item: natural_sort_key(item.relative_to(course_dir).as_posix()))
@@ -236,21 +273,32 @@ def scan_courses(materials_dir: Path = MATERIALS_DIR) -> list[dict[str, Any]]:
         if course_dir.name.startswith((".", "_")):
             continue
         metadata = load_course_metadata(course_dir / COURSE_META_NAME)
+        notes = load_file_notes(course_dir / FILE_NOTES_NAME)
         title = metadata.get("title") or normalize(course_dir.name)
         files: list[dict[str, Any]] = []
         for path in _iter_course_files(course_dir):
             relative = path.relative_to(course_dir)
             extension = path.suffix.lower().lstrip(".")
-            file_id = f"file-{hashlib.sha1(f'{course_dir.name}/{relative.as_posix()}'.encode()).hexdigest()[:10]}"
+            relative_name = relative.as_posix()
+            file_id = f"file-{hashlib.sha1(f'{course_dir.name}/{relative_name}'.encode()).hexdigest()[:10]}"
             files.append(
                 {
                     "id": file_id,
-                    "title": relative.as_posix(),
-                    "url": quote(f"materials/{course_dir.name}/{relative.as_posix()}", safe="/"),
+                    "title": relative_name,
+                    "url": quote(f"materials/{course_dir.name}/{relative_name}", safe="/"),
                     "ext": extension.upper() if extension else "FILE",
                     "size": human_size(path.stat().st_size),
                     "size_bytes": path.stat().st_size,
+                    "note": notes.get(relative_name, ""),
                 }
+            )
+
+        known_files = {file["title"] for file in files}
+        unknown_notes = sorted(set(notes) - known_files)
+        if unknown_notes:
+            raise BuildError(
+                f"{display_path(course_dir / FILE_NOTES_NAME)} 引用了不存在的文件："
+                + "、".join(unknown_notes)
             )
         if not files:
             continue
@@ -299,6 +347,15 @@ def render_course_index(courses: list[dict[str, Any]]) -> str:
     return " ".join(items)
 
 
+def render_file_note(note: str) -> str:
+    if not note:
+        return ""
+    return (
+        f'<span class="file-note" title="{html.escape(note, quote=True)}">'
+        f"注：{html.escape(note)}</span>"
+    )
+
+
 def render_course_sections(courses: list[dict[str, Any]]) -> str:
     if not courses:
         return (
@@ -328,6 +385,7 @@ def render_course_sections(courses: list[dict[str, Any]]) -> str:
                 f'<span class="file-name">{html.escape(file["title"])}</span>'
                 "</a>"
                 f'<span class="file-size">{html.escape(file["size"])}</span>'
+                f'{render_file_note(file.get("note", ""))}'
                 "</li>"
             )
         parts.append("</ul>")
@@ -350,6 +408,7 @@ def build_search_data(courses: list[dict[str, Any]]) -> dict[str, Any]:
                         "title": file["title"],
                         "url": file["url"],
                         "ext": file["ext"],
+                        "note": file.get("note", ""),
                     }
                     for file in course["files"]
                 ],
