@@ -1,0 +1,220 @@
+{
+  "schema": 1,
+  "subjects": [
+    {
+      "id": "math-analysis",
+      "label": "数学分析",
+      "code": "MATH-ANALYSIS"
+    },
+    {
+      "id": "advanced-algebra",
+      "label": "高等代数",
+      "code": "ADVANCED-ALGEBRA"
+    },
+    {
+      "id": "analytic-geometry",
+      "label": "解析几何",
+      "code": "ANALYTIC-GEOMETRY"
+    },
+    {
+      "id": "ode",
+      "label": "常微分方程",
+      "code": "ODE"
+    },
+    {
+      "id": "complex-analysis",
+      "label": "复变函数",
+      "code": "COMPLEX-ANALYSIS"
+    },
+    {
+      "id": "real-analysis",
+      "label": "实变函数",
+      "code": "REAL-ANALYSIS"
+    },
+    {
+      "id": "probability",
+      "label": "概率论",
+      "code": "PROBABILITY"
+    },
+    {
+      "id": "mathematical-statistics",
+      "label": "数理统计",
+      "code": "MATHEMATICAL-STATISTICS"
+    },
+    {
+      "id": "abstract-algebra",
+      "label": "抽象代数（近世代数）",
+      "code": "ABSTRACT-ALGEBRA"
+    },
+    {
+      "id": "topology",
+      "label": "拓扑学",
+      "code": "TOPOLOGY"
+    },
+    {
+      "id": "differential-geometry",
+      "label": "微分几何",
+      "code": "DIFFERENTIAL-GEOMETRY"
+    },
+    {
+      "id": "functional-analysis",
+      "label": "泛函分析",
+      "code": "FUNCTIONAL-ANALYSIS"
+    },
+    {
+      "id": "numerical-analysis",
+      "label": "数值分析",
+      "code": "NUMERICAL-ANALYSIS"
+    },
+    {
+      "id": "pde",
+      "label": "偏微分方程",
+      "code": "PDE"
+    },
+    {
+      "id": "mathematical-modeling",
+      "label": "数学建模",
+      "code": "MATHEMATICAL-MODELING"
+    },
+    {
+      "id": "discrete-mathematics",
+      "label": "离散数学",
+      "code": "DISCRETE-MATHEMATICS"
+    },
+    {
+      "id": "mathematical-physics",
+      "label": "数学物理方法",
+      "code": "MATHEMATICAL-PHYSICS"
+    },
+    {
+      "id": "stochastic-processes",
+      "label": "随机过程",
+      "code": "STOCHASTIC-PROCESSES"
+    },
+    {
+      "id": "combinatorics",
+      "label": "组合数学",
+      "code": "COMBINATORICS"
+    },
+    {
+      "id": "number-theory",
+      "label": "数论",
+      "code": "NUMBER-THEORY"
+    },
+    {
+      "id": "operations-research",
+      "label": "运筹学",
+      "code": "OPERATIONS-RESEARCH"
+    },
+    {
+      "id": "mathematical-logic",
+      "label": "数理逻辑",
+      "code": "MATHEMATICAL-LOGIC"
+    },
+    {
+      "id": "seminar",
+      "label": "讨论班与专题",
+      "code": "SEMINAR"
+    },
+    {
+      "id": "other",
+      "label": "其他",
+      "code": "OTHER"
+    }
+  ],
+  "material_types": [
+    {
+      "id": "lecture",
+      "label": "讲义",
+      "code": "LEC"
+    },
+    {
+      "id": "class-notes",
+      "label": "课堂笔记",
+      "code": "NOTE"
+    },
+    {
+      "id": "recitation",
+      "label": "习题课讲义",
+      "code": "REC"
+    },
+    {
+      "id": "solutions",
+      "label": "习题解答",
+      "code": "SOL"
+    },
+    {
+      "id": "review",
+      "label": "复习提纲",
+      "code": "REV"
+    },
+    {
+      "id": "seminar",
+      "label": "讨论班 / 专题",
+      "code": "SEM"
+    },
+    {
+      "id": "reading",
+      "label": "参考阅读",
+      "code": "READ"
+    },
+    {
+      "id": "other",
+      "label": "其他",
+      "code": "MISC"
+    }
+  ],
+  "project_types": [
+    {
+      "id": "course-project",
+      "label": "课程项目",
+      "code": "COURSE"
+    },
+    {
+      "id": "tool",
+      "label": "工具 / 程序",
+      "code": "TOOL"
+    },
+    {
+      "id": "notes-repo",
+      "label": "资料仓库",
+      "code": "REPO"
+    },
+    {
+      "id": "visualization",
+      "label": "可视化 / 科普",
+      "code": "VIZ"
+    },
+    {
+      "id": "other",
+      "label": "其他",
+      "code": "OTHER"
+    }
+  ],
+  "licenses": [
+    {
+      "id": "CC-BY-4.0",
+      "label": "CC BY 4.0 · 署名"
+    },
+    {
+      "id": "CC-BY-SA-4.0",
+      "label": "CC BY-SA 4.0 · 署名—相同方式共享"
+    },
+    {
+      "id": "CC-BY-NC-4.0",
+      "label": "CC BY-NC 4.0 · 署名—非商业性使用"
+    },
+    {
+      "id": "CC-BY-NC-SA-4.0",
+      "label": "CC BY-NC-SA 4.0 · 署名—非商业性使用—相同方式共享"
+    },
+    {
+      "id": "CC0-1.0",
+      "label": "CC0 1.0 · 公有领域"
+    },
+    {
+      "id": "SITE-ONLY",
+      "label": "仅限本站展示与下载 · 保留其他权利"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NKU-SMS Archive">
+  <rect width="64" height="64" rx="16" fill="#0c2a1e"/>
+  <path d="M45 18H19l13 14-13 14h26" fill="none" stroke="#f4ead9" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="48" cy="18" r="3.2" fill="#e7b475"/>
+</svg>

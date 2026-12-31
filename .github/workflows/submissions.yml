@@ -1,0 +1,56 @@
+name: 处理资料投稿
+
+on:
+  issues:
+    types: [opened, edited, labeled]
+
+permissions:
+  contents: write
+  issues: write
+
+# Serialise intake so two accepted submissions cannot race on README.md / catalog.json.
+concurrency:
+  group: nku-sms-submissions
+  cancel-in-progress: false
+
+jobs:
+  handle:
+    # Only run for real replies to the two Issue forms, or when a maintainer
+    # adds the approval label. Bot-added labels do not trigger new work.
+    if: >
+      github.event.action == 'opened' ||
+      github.event.action == 'edited' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'status:approved')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ensure labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ensure_labels.sh "$GITHUB_REPOSITORY"
+
+      - name: Export Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}" > "${RUNNER_TEMP}/issue.json"
+
+      - name: Validate new or edited submission
+        if: github.event.action != 'labeled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ingest.py prepare --issue-json "${RUNNER_TEMP}/issue.json"
+
+      - name: Publish approved submission
+        if: github.event.action == 'labeled' && github.event.label.name == 'status:approved'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ingest.py publish --issue-json "${RUNNER_TEMP}/issue.json"

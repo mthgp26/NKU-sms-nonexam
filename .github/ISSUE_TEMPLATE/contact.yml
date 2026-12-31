@@ -1,0 +1,56 @@
+name: "联系维护者 / 纠错下架"
+description: "报告条目错误、版权或隐私问题，申请下架，或反馈资料库使用问题。"
+title: "[联系] "
+labels: ["support:contact"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 联系维护者
+
+        这个 Issue 是**公开**的。请不要在正文中填写电话、住址、学号、身份证号或其他敏感个人信息。需要私下沟通时，只写“希望私下联系”，维护者会通过你的 GitHub 主页联系你。
+
+        如果是资料或项目投稿，请返回并使用对应的投稿表单。
+  - type: dropdown
+    id: topic
+    attributes:
+      label: 事项类型
+      description: "选择最接近的一类。"
+      options:
+        - "内容纠错（标题、科目、链接、署名等）"
+        - "版权 / 隐私 / 下架"
+        - "资料库使用问题"
+        - "其他"
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: 相关条目
+      description: "选填。可填写条目名称、Issue 编号或 GitHub 仓库链接。"
+      placeholder: "例如：Issue #12，或“幂级数与一致收敛”"
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: 情况说明
+      description: "请说明你遇到的问题和期望的处理方式，至少 10 个字符。"
+      placeholder: "请尽量具体，但不要包含敏感个人信息。"
+    validations:
+      required: true
+      min_length: 10
+  - type: input
+    id: contact
+    attributes:
+      label: 可公开的联系方式
+      description: "选填。若愿意公开，可填写 GitHub 用户名或邮箱；不愿公开请留空。"
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: "我理解这是一个公开 Issue，且正文中没有填写敏感个人信息。"
+          required: true
