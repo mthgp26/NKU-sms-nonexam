@@ -335,6 +335,34 @@ code {
   white-space: nowrap;
 }
 
+.file-tag {
+  display: inline-block;
+  margin-left: 0.45em;
+  padding: 0 0.42em;
+  color: #4d5963;
+  background: #f4f5f6;
+  border: 1px solid #d5dbe0;
+  border-radius: 3px;
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  line-height: 1.55;
+  vertical-align: 0.08em;
+  white-space: nowrap;
+}
+
+.file-context {
+  display: block;
+  max-width: 100%;
+  margin: 2px 0 0 2px;
+  overflow: hidden;
+  color: #66717a;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
+}
+
 .file-note {
   display: block;
   max-width: 100%;

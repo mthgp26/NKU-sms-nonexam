@@ -29,6 +29,14 @@
     return normalize(value).split(" ").filter(Boolean);
   }
 
+  function fileSearchText(file) {
+    return normalize(
+      [file.title, file.note, file.tag, file["class"], file.teacher, file.remark]
+        .filter(Boolean)
+        .join(" "),
+    );
+  }
+
   function cleanKeyword(value) {
     return value
       .replace(/^[\s,，、;；:：/|]+/, "")
@@ -179,7 +187,7 @@
     const tokens = tokenize(keyword);
     if (!tokens.length) return [];
     return course.files.filter((file) => {
-      const text = normalize(`${file.title} ${file.note || ""}`);
+      const text = fileSearchText(file);
       return tokens.every((token) => text.includes(token));
     });
   }
@@ -236,7 +244,7 @@
     const fileMatches = [];
     courses.forEach((course) => {
       course.files.forEach((file) => {
-        const text = normalize(`${file.title} ${file.note || ""}`);
+        const text = fileSearchText(file);
         if (tokens.every((token) => text.includes(token))) {
           fileMatches.push({ course, file });
         }

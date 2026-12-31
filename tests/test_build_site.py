@@ -130,11 +130,54 @@ class ScanTests(unittest.TestCase):
         self.assertEqual([file["note"] for file in courses[0]["files"]], ["期中复习笔记", "反例整理"])
         self.assertNotIn("_notes.json", [file["title"] for file in courses[0]["files"]])
 
+    def test_file_metadata_supports_tag_and_class_context(self) -> None:
+        self.temp.file("课程/信息论教材.pdf")
+        self.temp.file(
+            "课程/_notes.json",
+            json.dumps(
+                {
+                    "信息论教材.pdf": {
+                        "tag": "教材",
+                        "class": "大类",
+                        "teacher": "张老师",
+                        "remark": "省身班使用另一本。",
+                        "note": "大类班教材。",
+                    }
+                },
+                ensure_ascii=False,
+            ).encode(),
+        )
+        courses = build_site.scan_courses(self.temp.materials)
+        file = courses[0]["files"][0]
+        self.assertEqual(file["tag"], "教材")
+        self.assertEqual(file["class"], "大类")
+        self.assertEqual(file["teacher"], "张老师")
+        self.assertEqual(file["remark"], "省身班使用另一本。")
+        self.assertEqual(file["note"], "大类班教材。")
+
+    def test_unknown_file_metadata_field_is_an_error(self) -> None:
+        self.temp.file("课程/a.pdf")
+        self.temp.file(
+            "课程/_notes.json",
+            json.dumps({"a.pdf": {"note": "备注", "unknown": "值"}}, ensure_ascii=False).encode(),
+        )
+        with self.assertRaises(build_site.BuildError):
+            build_site.scan_courses(self.temp.materials)
+
     def test_note_over_fifty_characters_is_an_error(self) -> None:
         self.temp.file("课程/a.pdf")
         self.temp.file(
             "课程/_notes.json",
             json.dumps({"a.pdf": "字" * 51}, ensure_ascii=False).encode(),
+        )
+        with self.assertRaises(build_site.BuildError):
+            build_site.scan_courses(self.temp.materials)
+
+    def test_remark_over_hundred_characters_is_an_error(self) -> None:
+        self.temp.file("课程/a.pdf")
+        self.temp.file(
+            "课程/_notes.json",
+            json.dumps({"a.pdf": {"remark": "字" * 101}}, ensure_ascii=False).encode(),
         )
         with self.assertRaises(build_site.BuildError):
             build_site.scan_courses(self.temp.materials)
@@ -206,6 +249,36 @@ class RenderTests(unittest.TestCase):
         page = build_site.render_site(self.template, self.config, courses)
         for ext in ("PDF", "PNG", "DOCX", "PPTX", "ZIP"):
             self.assertIn(f"[{ext}]", page)
+
+    def test_file_tag_and_class_context_are_rendered_and_searchable(self) -> None:
+        self.temp.file("课程/信息论教材.pdf")
+        self.temp.file(
+            "课程/_notes.json",
+            json.dumps(
+                {
+                    "信息论教材.pdf": {
+                        "tag": "教材",
+                        "class": "大类",
+                        "teacher": "张老师",
+                        "remark": "省身班使用另一本<教材>。",
+                    }
+                },
+                ensure_ascii=False,
+            ).encode(),
+        )
+        courses = build_site.scan_courses(self.temp.materials)
+        page = build_site.render_site(self.template, self.config, courses)
+
+        self.assertIn('<span class="file-tag">教材</span>', page)
+        self.assertIn('class="file-context"', page)
+        self.assertIn("班级：大类 · 老师：张老师 · 说明：省身班使用另一本&lt;教材&gt;。", page)
+        self.assertNotIn("省身班使用另一本<教材>。", page)
+        data_text = page.split('<script id="search-data" type="application/json">', 1)[1].split("</script>", 1)[0]
+        data_file = json.loads(data_text)["courses"][0]["files"][0]
+        self.assertEqual(data_file["tag"], "教材")
+        self.assertEqual(data_file["class"], "大类")
+        self.assertEqual(data_file["teacher"], "张老师")
+        self.assertEqual(data_file["remark"], "省身班使用另一本<教材>。")
 
     def test_file_note_renders_with_tooltip_and_is_searchable(self) -> None:
         self.temp.file("课程/a.pdf")

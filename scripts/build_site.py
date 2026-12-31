@@ -5,8 +5,9 @@ Each direct subdirectory of ``materials/`` is a course section.  Files can be
 placed anywhere inside a course directory; original filenames are preserved.
 An optional ``_course.json`` in a course directory can set the display title,
 description, search aliases and sort order.  An optional ``_notes.json`` can
-attach a short note to individual files.  The contributor list is read from
-the hand-editable ``CONTRIBUTORS.md``.
+attach a short note, a material tag and class/teacher context to individual
+files.  The contributor list is read from the hand-editable
+``CONTRIBUTORS.md``.
 
 The site is generated into ``_site/``.  GitHub Actions uploads that directory
 to GitHub Pages.
@@ -37,7 +38,11 @@ SITE_DIR = ROOT / "_site"
 DEFAULT_ORDER = 10000
 COURSE_META_NAME = "_course.json"
 FILE_NOTES_NAME = "_notes.json"
+FILE_META_FIELDS = {"note", "tag", "class", "teacher", "remark"}
 MAX_FILE_NOTE_CHARS = 50
+MAX_FILE_TAG_CHARS = 20
+MAX_FILE_CONTEXT_CHARS = 40
+MAX_FILE_REMARK_CHARS = 100
 MAX_CONTRIBUTOR_NAME = 80
 CONTRIBUTOR_LINK_RE = re.compile(r"^\[([^\]]+)\]\((https?://[^\s)]+)\)$")
 
@@ -205,12 +210,14 @@ def load_course_metadata(path: Path) -> dict[str, Any]:
     }
 
 
-def load_file_notes(path: Path) -> dict[str, str]:
+def load_file_metadata(path: Path) -> dict[str, dict[str, str]]:
     """Read a course's optional ``_notes.json`` file.
 
-    The mapping key is a file path relative to the course directory.  Notes
-    are single-line strings of at most 50 characters; longer values fail the
-    build so a PR cannot accidentally publish an invalid annotation.
+    Each key is a file path relative to the course directory.  A value may be
+    a legacy note string, or an object with any of the fields ``note``,
+    ``tag``, ``class``, ``teacher`` and ``remark``.  All values are trimmed to
+    one line and length-checked so a PR cannot accidentally publish an invalid
+    annotation.
     """
     if not path.exists():
         return {}
@@ -222,21 +229,54 @@ def load_file_notes(path: Path) -> dict[str, str]:
     if not isinstance(data, dict):
         raise BuildError(f"{display_path(path)} 必须是一个 JSON 对象")
 
-    notes: dict[str, str] = {}
-    for raw_name, raw_note in data.items():
-        if not isinstance(raw_name, str) or not raw_name.strip() or not isinstance(raw_note, str):
-            raise BuildError(f"{display_path(path)} 的键和值都必须是字符串")
+    labels = {
+        "note": "备注",
+        "tag": "标签",
+        "class": "班级",
+        "teacher": "老师",
+        "remark": "补充说明",
+    }
+    limits = {
+        "note": MAX_FILE_NOTE_CHARS,
+        "tag": MAX_FILE_TAG_CHARS,
+        "class": MAX_FILE_CONTEXT_CHARS,
+        "teacher": MAX_FILE_CONTEXT_CHARS,
+        "remark": MAX_FILE_REMARK_CHARS,
+    }
+    metadata: dict[str, dict[str, str]] = {}
+    for raw_name, raw_value in data.items():
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            raise BuildError(f"{display_path(path)} 的文件名必须是非空字符串")
         name = normalize(raw_name).replace("\\", "/").lstrip("/")
-        note = re.sub(r"\s+", " ", normalize(raw_note)).strip()
-        if not name or not note:
-            continue
-        if len(note) > MAX_FILE_NOTE_CHARS:
+        if isinstance(raw_value, str):
+            values = {"note": raw_value}
+        elif isinstance(raw_value, dict):
+            unknown = sorted(set(raw_value) - FILE_META_FIELDS)
+            if unknown:
+                raise BuildError(
+                    f"{display_path(path)} 中 {name!r} 有未知字段：{', '.join(unknown)}"
+                )
+            values = raw_value
+        else:
             raise BuildError(
-                f"{display_path(path)} 中 {name!r} 的备注有 {len(note)} 个字符，"
-                f"超过 {MAX_FILE_NOTE_CHARS} 字限制"
+                f"{display_path(path)} 中 {name!r} 的值必须是字符串或对象"
             )
-        notes[name] = note
-    return notes
+
+        entry: dict[str, str] = {}
+        for field, limit in limits.items():
+            raw = values.get(field, "")
+            if not isinstance(raw, str):
+                raise BuildError(f"{display_path(path)} 中 {name!r} 的 {field} 必须是字符串")
+            cleaned = re.sub(r"\s+", " ", normalize(raw)).strip()
+            if len(cleaned) > limit:
+                raise BuildError(
+                    f"{display_path(path)} 中 {name!r} 的{labels[field]}有 {len(cleaned)} 个字符，"
+                    f"超过 {limit} 字限制"
+                )
+            entry[field] = cleaned
+        if any(entry.values()):
+            metadata[name] = entry
+    return metadata
 
 
 def _iter_course_files(course_dir: Path) -> list[Path]:
@@ -273,13 +313,14 @@ def scan_courses(materials_dir: Path = MATERIALS_DIR) -> list[dict[str, Any]]:
         if course_dir.name.startswith((".", "_")):
             continue
         metadata = load_course_metadata(course_dir / COURSE_META_NAME)
-        notes = load_file_notes(course_dir / FILE_NOTES_NAME)
+        file_metadata = load_file_metadata(course_dir / FILE_NOTES_NAME)
         title = metadata.get("title") or normalize(course_dir.name)
         files: list[dict[str, Any]] = []
         for path in _iter_course_files(course_dir):
             relative = path.relative_to(course_dir)
             extension = path.suffix.lower().lstrip(".")
             relative_name = relative.as_posix()
+            file_info = file_metadata.get(relative_name, {})
             file_id = f"file-{hashlib.sha1(f'{course_dir.name}/{relative_name}'.encode()).hexdigest()[:10]}"
             files.append(
                 {
@@ -289,16 +330,20 @@ def scan_courses(materials_dir: Path = MATERIALS_DIR) -> list[dict[str, Any]]:
                     "ext": extension.upper() if extension else "FILE",
                     "size": human_size(path.stat().st_size),
                     "size_bytes": path.stat().st_size,
-                    "note": notes.get(relative_name, ""),
+                    "note": file_info.get("note", ""),
+                    "tag": file_info.get("tag", ""),
+                    "class": file_info.get("class", ""),
+                    "teacher": file_info.get("teacher", ""),
+                    "remark": file_info.get("remark", ""),
                 }
             )
 
         known_files = {file["title"] for file in files}
-        unknown_notes = sorted(set(notes) - known_files)
-        if unknown_notes:
+        unknown_files = sorted(set(file_metadata) - known_files)
+        if unknown_files:
             raise BuildError(
                 f"{display_path(course_dir / FILE_NOTES_NAME)} 引用了不存在的文件："
-                + "、".join(unknown_notes)
+                + "、".join(unknown_files)
             )
         if not files:
             continue
@@ -347,6 +392,29 @@ def render_course_index(courses: list[dict[str, Any]]) -> str:
     return " ".join(items)
 
 
+def render_file_tag(tag: str) -> str:
+    if not tag:
+        return ""
+    return f'<span class="file-tag">{html.escape(tag)}</span>'
+
+
+def render_file_context(file: dict[str, Any]) -> str:
+    parts: list[str] = []
+    if file.get("class"):
+        parts.append(f"班级：{file['class']}")
+    if file.get("teacher"):
+        parts.append(f"老师：{file['teacher']}")
+    if file.get("remark"):
+        parts.append(f"说明：{file['remark']}")
+    if not parts:
+        return ""
+    text = " · ".join(parts)
+    return (
+        f'<span class="file-context" title="{html.escape(text, quote=True)}">'
+        f"{html.escape(text)}</span>"
+    )
+
+
 def render_file_note(note: str) -> str:
     if not note:
         return ""
@@ -384,7 +452,9 @@ def render_course_sections(courses: list[dict[str, Any]]) -> str:
                 f'<span class="file-kind">[{html.escape(file["ext"])}]</span> '
                 f'<span class="file-name">{html.escape(file["title"])}</span>'
                 "</a>"
+                f'{render_file_tag(file.get("tag", ""))}'
                 f'<span class="file-size">{html.escape(file["size"])}</span>'
+                f'{render_file_context(file)}'
                 f'{render_file_note(file.get("note", ""))}'
                 "</li>"
             )
@@ -409,6 +479,10 @@ def build_search_data(courses: list[dict[str, Any]]) -> dict[str, Any]:
                         "url": file["url"],
                         "ext": file["ext"],
                         "note": file.get("note", ""),
+                        "tag": file.get("tag", ""),
+                        "class": file.get("class", ""),
+                        "teacher": file.get("teacher", ""),
+                        "remark": file.get("remark", ""),
                     }
                     for file in course["files"]
                 ],

@@ -27,6 +27,7 @@
           {{EMAIL_BULLET}}
           <li>PR 投稿：在 <a href="{{GITHUB_URL}}/tree/main/materials">GitHub 的 <code>materials/</code></a> 下添加文件；如果要开新课程，直接新建一个课程目录即可。步骤见 <a href="{{GITHUB_URL}}/blob/main/CONTRIBUTING.md">贡献指南</a>。</li>
           <li>文件备注：每份文件可以带一条不超过 50 字的备注，显示在文件名后的灰色引用中；PR 投稿时写进该课程目录的 <code>_notes.json</code>，邮件投稿时在邮件里注明即可。</li>
+          <li>教材与开课信息：教材可在 <code>_notes.json</code> 中标记 <code>"tag": "教材"</code>；分大类/省身/数智班或老师不同的课程，可再填写 <code>class</code>、<code>teacher</code> 和补充说明。</li>
           <li>贡献者名单：如果想在页末的名单里加上名字，请在来稿邮件中备注；通过 PR 投稿时，直接编辑 <a href="{{GITHUB_URL}}/blob/main/CONTRIBUTORS.md">CONTRIBUTORS.md</a> 即可。</li>
           <li>只收录非考试类、允许公开的资料；考试真题、考试回忆题和考试答案不在范围内。</li>
           <li>如资料侵犯了你的权益，请通过 {{CONTACT_LINK}} 联系，我们会第一时间处理。</li>
@@ -41,7 +42,7 @@
           <input id="search-input" name="q" type="search" placeholder="课程名 + 关键词，例如：数学分析 极限" autocomplete="off" spellcheck="false">
           <button type="submit">查找</button>
         </form>
-        <p class="search-hint">输入完整课程名会跳到对应课程分区；加上关键词会标出该课程下匹配的文件。只输入关键词会列出所有匹配资料。索引匹配课程名、别名、文件名和备注，不检索 PDF 正文。</p>
+        <p class="search-hint">输入完整课程名会跳到对应课程分区；加上关键词会标出该课程下匹配的文件。只输入关键词会列出所有匹配资料。索引匹配课程名、别名、文件名、备注、标签、班级、老师和补充说明，不检索 PDF 正文。</p>
         <p class="search-status" id="search-status" role="status" aria-live="polite"></p>
         <div class="search-results" id="search-results" hidden></div>
         <p class="course-index-label">课程索引（{{COURSE_COUNT}} 门课程，{{FILE_COUNT}} 份资料）</p>
