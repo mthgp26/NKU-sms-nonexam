@@ -1,11 +1,13 @@
 ## 改动说明
 
-<!-- 这个 PR 改了什么？为什么？ -->
+<!-- 添加了哪些课程/文件？或者修改了什么？ -->
 
-## 提醒
+## 自查
 
-- [ ] 这是站点代码、配置或文档改动；资料投稿请使用 Issue 表单，而不是 PR
-- [ ] 没有提交未授权的资料、真实投稿文件或个人信息
-- [ ] 运行了 `python3 -m unittest discover -s tests -v`
-- [ ] 运行了 `python3 scripts/sync_templates.py --check` 和 `python3 scripts/build_catalog.py --check`
-- [ ] 如果修改了分类，已同步生成目录与 Issue 表单选项
+- [ ] 资料文件放在 `materials/<课程名>/` 内，而不是 `materials/` 根目录
+- [ ] 新课程直接使用了课程目录；如有需要，已添加 `_course.json`
+- [ ] 没有包含考试真题、考试回忆题或考试答案
+- [ ] 有权公开这些资料，并已注明必要的来源或署名信息
+- [ ] 没有提交未授权的教师讲义、教材、付费内容或敏感个人信息
+- [ ] 没有提交 `_site/` 生成目录
+- [ ] 如果改动了生成逻辑，已运行 `python3 -m unittest discover -s tests -v`

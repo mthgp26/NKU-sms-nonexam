@@ -1,8 +1,6 @@
-name: 校验仓库
+name: 校验站点
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -24,11 +22,8 @@ jobs:
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Check Issue form options
-        run: python3 scripts/sync_templates.py --check
-
-      - name: Check generated catalog
-        run: python3 scripts/build_catalog.py --check
+      - name: Build site
+        run: python3 scripts/build_site.py
 
       - name: Check browser JavaScript syntax
         run: node --check assets/js/app.js

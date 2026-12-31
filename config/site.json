@@ -1,13 +1,8 @@
 {
-  "name": "南开数院资料库",
-  "short_name": "NKU-SMS Archive",
-  "description": "南开数院学生自发维护的非考试类学习资料与项目索引。",
+  "title": "南开数院资料库",
+  "description": "由南开大学数学科学学院学生自发维护的非考试类学习资料汇总。只收录讲义、笔记、习题解答等可以公开分享的资料。",
   "repository": "mthgp26/NKU-sms-nonexam",
   "site_url": "https://mthgp26.github.io/NKU-sms-nonexam/",
-  "branch": "main",
-  "limits": {
-    "max_pdf_mb": 25,
-    "max_title_chars": 60,
-    "max_description_chars": 600
-  }
+  "contact_email": "",
+  "github_profile": "https://github.com/mthgp26"
 }

@@ -1,8 +1,0 @@
-blank_issues_enabled: false
-contact_links:
-  - name: 浏览在线资料库
-    url: https://mthgp26.github.io/NKU-sms-nonexam/
-    about: 提交前先搜索是否已有相同资料，或者已有更高版本。
-  - name: 查看收录规则
-    url: https://github.com/mthgp26/NKU-sms-nonexam/blob/main/docs/POLICY.md
-    about: 了解哪些资料可以收录、版权要求和审核方式。

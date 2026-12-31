@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Build the static site from ``materials/``.
+
+Each direct subdirectory of ``materials/`` is a course section.  Files can be
+placed anywhere inside a course directory; original filenames are preserved.
+An optional ``_course.json`` in a course directory can set the display title,
+description, search aliases and sort order.
+
+The site is generated into ``_site/``.  GitHub Actions uploads that directory
+to GitHub Pages.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import json
+import re
+import shutil
+import sys
+import unicodedata
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG_PATH = ROOT / "config" / "site.json"
+TEMPLATE_PATH = ROOT / "index.html"
+MATERIALS_DIR = ROOT / "materials"
+ASSETS_DIR = ROOT / "assets"
+SITE_DIR = ROOT / "_site"
+
+DEFAULT_ORDER = 10000
+COURSE_META_NAME = "_course.json"
+
+
+class BuildError(RuntimeError):
+    """A content or configuration problem that should be shown to the user."""
+
+
+def display_path(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def normalize(value: str) -> str:
+    return unicodedata.normalize("NFKC", value or "").strip()
+
+
+def slugify(value: str) -> str:
+    """Create a readable anchor fragment while keeping Chinese characters."""
+    text = unicodedata.normalize("NFKC", value).casefold().replace("_", "-")
+    text = re.sub(r"[^\w-]+", "-", text, flags=re.UNICODE)
+    text = re.sub(r"-{2,}", "-", text).strip("-")
+    return text[:80] or "course"
+
+
+def natural_sort_key(value: str) -> list[Any]:
+    """Sort 2.pdf before 10.pdf instead of putting 10 first."""
+    parts = re.split(r"(\d+)", value.casefold())
+    key: list[Any] = []
+    for part in parts:
+        if part.isdigit():
+            key.append((0, int(part)))
+        else:
+            key.append((1, part))
+    return key
+
+
+def human_size(size: int) -> str:
+    if size < 1024:
+        return f"{size} B"
+    if size < 1024 * 1024:
+        return f"{size / 1024:.0f} KB"
+    if size < 1024 * 1024 * 1024:
+        return f"{size / (1024 * 1024):.1f} MB"
+    return f"{size / (1024 * 1024 * 1024):.2f} GB"
+
+
+def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
+    try:
+        with path.open(encoding="utf-8") as handle:
+            config = json.load(handle)
+    except (OSError, json.JSONDecodeError) as error:
+        raise BuildError(f"无法读取 {display_path(path)}: {error}") from error
+    if not isinstance(config, dict):
+        raise BuildError("config/site.json 必须是一个 JSON 对象")
+    for key in ("title", "description", "repository", "site_url"):
+        if not isinstance(config.get(key), str) or not config[key].strip():
+            raise BuildError(f"config/site.json 缺少 {key}")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", config["repository"]):
+        raise BuildError("config/site.json 的 repository 必须是 owner/repo")
+    if config.get("contact_email"):
+        email = config["contact_email"].strip()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise BuildError("config/site.json 的 contact_email 不是有效邮箱")
+    profile = config.get("github_profile")
+    if profile and not isinstance(profile, str):
+        raise BuildError("config/site.json 的 github_profile 必须是字符串")
+    return config
+
+
+def load_course_metadata(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        with path.open(encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError) as error:
+        raise BuildError(f"{display_path(path)} 不是有效的 JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise BuildError(f"{display_path(path)} 必须是一个 JSON 对象")
+    title = data.get("title")
+    if title is not None and (not isinstance(title, str) or not title.strip()):
+        raise BuildError(f"{display_path(path)} 的 title 必须是非空字符串")
+    description = data.get("description", "")
+    if not isinstance(description, str):
+        raise BuildError(f"{display_path(path)} 的 description 必须是字符串")
+    aliases = data.get("aliases", [])
+    if not isinstance(aliases, list) or any(not isinstance(item, str) for item in aliases):
+        raise BuildError(f"{display_path(path)} 的 aliases 必须是字符串数组")
+    order = data.get("order", DEFAULT_ORDER)
+    if isinstance(order, bool) or not isinstance(order, (int, float)):
+        raise BuildError(f"{display_path(path)} 的 order 必须是数字")
+    cleaned_aliases: list[str] = []
+    for alias in aliases:
+        alias = normalize(alias)
+        if alias and alias not in cleaned_aliases:
+            cleaned_aliases.append(alias)
+    return {
+        "title": normalize(title) if title else "",
+        "description": description.strip(),
+        "aliases": cleaned_aliases,
+        "order": order,
+    }
+
+
+def _iter_course_files(course_dir: Path) -> list[Path]:
+    files: list[Path] = []
+    for path in course_dir.rglob("*"):
+        if not path.is_file() or path.is_symlink():
+            continue
+        relative = path.relative_to(course_dir)
+        if any(part.startswith(".") for part in relative.parts):
+            continue
+        if relative.as_posix() == COURSE_META_NAME:
+            continue
+        files.append(path)
+    files.sort(key=lambda item: natural_sort_key(item.relative_to(course_dir).as_posix()))
+    return files
+
+
+def scan_courses(materials_dir: Path = MATERIALS_DIR) -> list[dict[str, Any]]:
+    """Discover all course directories and their files."""
+    if not materials_dir.is_dir():
+        raise BuildError("materials/ 目录不存在")
+
+    for entry in materials_dir.iterdir():
+        if entry.is_file() and not entry.name.startswith(".") and entry.name != "README.md":
+            raise BuildError(
+                f"materials/{entry.name} 直接放在根目录了；请把它放进某个课程目录，"
+                "或放到 materials/README.md 中说明。"
+            )
+
+    pending: list[dict[str, Any]] = []
+    for course_dir in sorted(materials_dir.iterdir(), key=lambda item: item.name.casefold()):
+        if not course_dir.is_dir():
+            continue
+        if course_dir.name.startswith((".", "_")):
+            continue
+        metadata = load_course_metadata(course_dir / COURSE_META_NAME)
+        title = metadata.get("title") or normalize(course_dir.name)
+        files: list[dict[str, Any]] = []
+        for path in _iter_course_files(course_dir):
+            relative = path.relative_to(course_dir)
+            extension = path.suffix.lower().lstrip(".")
+            file_id = f"file-{hashlib.sha1(f'{course_dir.name}/{relative.as_posix()}'.encode()).hexdigest()[:10]}"
+            files.append(
+                {
+                    "id": file_id,
+                    "title": relative.as_posix(),
+                    "url": quote(f"materials/{course_dir.name}/{relative.as_posix()}", safe="/"),
+                    "ext": extension.upper() if extension else "FILE",
+                    "size": human_size(path.stat().st_size),
+                    "size_bytes": path.stat().st_size,
+                }
+            )
+        if not files:
+            continue
+        pending.append(
+            {
+                "dir_name": course_dir.name,
+                "title": title,
+                "description": metadata.get("description", ""),
+                "aliases": metadata.get("aliases", []),
+                "order": metadata.get("order", DEFAULT_ORDER),
+                "files": files,
+            }
+        )
+
+    pending.sort(key=lambda course: (course["order"], course["title"].casefold(), course["dir_name"]))
+
+    used_ids: set[str] = set()
+    courses: list[dict[str, Any]] = []
+    for course in pending:
+        base = f"course-{slugify(course['title'])}"
+        anchor = base
+        if anchor in used_ids:
+            anchor = f"{base}-{hashlib.sha1(course['dir_name'].encode()).hexdigest()[:6]}"
+            suffix = 2
+            while anchor in used_ids:
+                anchor = f"{base}-{hashlib.sha1(course['dir_name'].encode()).hexdigest()[:6]}-{suffix}"
+                suffix += 1
+        used_ids.add(anchor)
+        course["id"] = anchor
+        course["file_count"] = len(course["files"])
+        courses.append(course)
+    return courses
+
+
+def render_course_index(courses: list[dict[str, Any]]) -> str:
+    if not courses:
+        return '<span class="muted">暂无课程资料。</span>'
+    items = []
+    for course in courses:
+        items.append(
+            '<span class="index-item">'
+            f'<a href="#{html.escape(course["id"], quote=True)}">{html.escape(course["title"])}</a>'
+            f'<span class="index-count">（{course["file_count"]}）</span>'
+            "</span>"
+        )
+    return " ".join(items)
+
+
+def render_course_sections(courses: list[dict[str, Any]]) -> str:
+    if not courses:
+        return (
+            '<div class="empty-state">'
+            "<p>还没有课程资料。</p>"
+            "<p>可以通过页面顶部列出的方式投稿，或者在 GitHub 的 <code>materials/</code> 下新建课程目录并提交 PR。</p>"
+            "</div>"
+        )
+
+    parts: list[str] = []
+    for course in courses:
+        parts.append(f'<section class="course" id="{html.escape(course["id"], quote=True)}">')
+        parts.append(
+            "<h2>"
+            f'<a class="course-title" href="#{html.escape(course["id"], quote=True)}">{html.escape(course["title"])}</a>'
+            f'<span class="course-count">（{course["file_count"]} 份）</span>'
+            "</h2>"
+        )
+        if course["description"]:
+            parts.append(f'<p class="course-description">{html.escape(course["description"])}</p>')
+        parts.append('<ul class="file-list">')
+        for file in course["files"]:
+            parts.append(
+                f'<li class="file" id="{html.escape(file["id"], quote=True)}">'
+                f'<a href="{html.escape(file["url"], quote=True)}">'
+                f'<span class="file-kind">[{html.escape(file["ext"])}]</span> '
+                f'<span class="file-name">{html.escape(file["title"])}</span>'
+                "</a>"
+                f'<span class="file-size">{html.escape(file["size"])}</span>'
+                "</li>"
+            )
+        parts.append("</ul>")
+        parts.append("</section>")
+    return "\n".join(parts)
+
+
+def build_search_data(courses: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "courses": [
+            {
+                "id": course["id"],
+                "title": course["title"],
+                "description": course["description"],
+                "aliases": course["aliases"],
+                "order": course["order"],
+                "files": [
+                    {
+                        "id": file["id"],
+                        "title": file["title"],
+                        "url": file["url"],
+                        "ext": file["ext"],
+                    }
+                    for file in course["files"]
+                ],
+            }
+            for course in courses
+        ]
+    }
+
+
+def _html_link(url: str, text: str) -> str:
+    return (
+        f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">'
+        f"{html.escape(text)}</a>"
+    )
+
+
+def render_contact_parts(config: dict[str, Any]) -> tuple[str, str]:
+    email = config.get("contact_email", "").strip()
+    github_profile = config.get("github_profile") or f"https://github.com/{config['repository'].split('/')[0]}"
+    if email:
+        contact_link = _html_link(f"mailto:{email}", email)
+        email_bullet = (
+            "<li>邮件投稿：请发送至 "
+            f"{_html_link(f'mailto:{email}', email)}"
+            "，并注明课程、文件说明和是否希望署名。</li>"
+        )
+        return email_bullet, contact_link
+    contact_link = _html_link(github_profile, "维护者 GitHub 主页")
+    email_bullet = (
+        "<li>投稿联系：请通过 "
+        f"{_html_link(github_profile, '维护者 GitHub 主页')}"
+        " 联系，或直接提交 PR。</li>"
+    )
+    return email_bullet, contact_link
+
+
+def render_site(
+    template: str, config: dict[str, Any], courses: list[dict[str, Any]]
+) -> str:
+    email_bullet, contact_link = render_contact_parts(config)
+    github_url = f"https://github.com/{config['repository']}"
+    total_files = sum(course["file_count"] for course in courses)
+    search_data = json.dumps(build_search_data(courses), ensure_ascii=False, separators=(",", ":"))
+    search_data = search_data.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+    replacements = {
+        "{{SITE_TITLE}}": html.escape(config["title"]),
+        "{{SITE_DESCRIPTION}}": html.escape(config["description"]),
+        "{{SITE_URL}}": html.escape(config["site_url"], quote=True),
+        "{{GITHUB_URL}}": html.escape(github_url, quote=True),
+        "{{EMAIL_BULLET}}": email_bullet,
+        "{{CONTACT_LINK}}": contact_link,
+        "{{COURSE_COUNT}}": str(len(courses)),
+        "{{FILE_COUNT}}": str(total_files),
+        "{{COURSE_INDEX}}": render_course_index(courses),
+        "{{COURSES}}": render_course_sections(courses),
+        "{{SEARCH_DATA}}": search_data,
+    }
+    result = template
+    for placeholder, value in replacements.items():
+        result = result.replace(placeholder, value)
+    leftover = re.findall(r"\{\{[A-Z0-9_]+\}\}", result)
+    if leftover:
+        raise BuildError(f"index.html 中有未替换的占位符：{', '.join(sorted(set(leftover)))}")
+    return result
+
+
+def build_site(
+    *,
+    materials_dir: Path = MATERIALS_DIR,
+    output_dir: Path = SITE_DIR,
+    template_path: Path = TEMPLATE_PATH,
+    assets_dir: Path = ASSETS_DIR,
+    config_path: Path = CONFIG_PATH,
+) -> list[dict[str, Any]]:
+    config = load_config(config_path)
+    try:
+        template = template_path.read_text(encoding="utf-8")
+    except OSError as error:
+        raise BuildError(f"无法读取 {template_path}: {error}") from error
+    courses = scan_courses(materials_dir)
+    rendered = render_site(template, config, courses)
+
+    output_dir = output_dir.resolve()
+    root = ROOT.resolve()
+    if output_dir in {root, root.parent} or output_dir == Path("/"):
+        raise BuildError("拒绝清空不安全的输出目录")
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True)
+
+    ignore = shutil.ignore_patterns(".DS_Store", "__pycache__", "*.pyc")
+    shutil.copytree(assets_dir, output_dir / "assets", ignore=ignore)
+    for course in courses:
+        for file in course["files"]:
+            source = materials_dir / course["dir_name"] / file["title"]
+            destination = output_dir / "materials" / course["dir_name"] / file["title"]
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
+    if (ROOT / ".nojekyll").exists():
+        shutil.copy2(ROOT / ".nojekyll", output_dir / ".nojekyll")
+    (output_dir / "index.html").write_text(rendered, encoding="utf-8")
+    return courses
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=SITE_DIR)
+    args = parser.parse_args()
+    try:
+        courses = build_site(output_dir=args.output)
+    except BuildError as error:
+        print(f"构建失败：{error}", file=sys.stderr)
+        return 1
+    file_count = sum(course["file_count"] for course in courses)
+    print(f"已生成 _site：{len(courses)} 门课程，{file_count} 份资料。")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
