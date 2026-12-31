@@ -296,10 +296,8 @@ def build_search_data(courses: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _html_link(url: str, text: str) -> str:
-    return (
-        f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">'
-        f"{html.escape(text)}</a>"
-    )
+    target = "" if url.startswith("mailto:") else ' target="_blank" rel="noopener noreferrer"'
+    return f'<a href="{html.escape(url, quote=True)}"{target}>{html.escape(text)}</a>'
 
 
 def render_contact_parts(config: dict[str, Any]) -> tuple[str, str]:
