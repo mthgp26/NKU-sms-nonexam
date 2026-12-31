@@ -4,7 +4,8 @@
 Each direct subdirectory of ``materials/`` is a course section.  Files can be
 placed anywhere inside a course directory; original filenames are preserved.
 An optional ``_course.json`` in a course directory can set the display title,
-description, search aliases and sort order.
+description, search aliases and sort order.  The contributor list is read from
+the hand-editable ``CONTRIBUTORS.md``.
 
 The site is generated into ``_site/``.  GitHub Actions uploads that directory
 to GitHub Pages.
@@ -22,17 +23,20 @@ import sys
 import unicodedata
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "site.json"
 TEMPLATE_PATH = ROOT / "index.html"
 MATERIALS_DIR = ROOT / "materials"
+CONTRIBUTORS_PATH = ROOT / "CONTRIBUTORS.md"
 ASSETS_DIR = ROOT / "assets"
 SITE_DIR = ROOT / "_site"
 
 DEFAULT_ORDER = 10000
 COURSE_META_NAME = "_course.json"
+MAX_CONTRIBUTOR_NAME = 80
+CONTRIBUTOR_LINK_RE = re.compile(r"^\[([^\]]+)\]\((https?://[^\s)]+)\)$")
 
 
 class BuildError(RuntimeError):
@@ -101,6 +105,66 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
     if profile and not isinstance(profile, str):
         raise BuildError("config/site.json 的 github_profile 必须是字符串")
     return config
+
+
+def load_contributors(path: Path = CONTRIBUTORS_PATH) -> list[dict[str, str]]:
+    """Read the hand-editable Markdown contributor list.
+
+    Accepted lines are ``- 名字`` or ``- [名字](https://example.com)``.  HTML
+    comments, headings and horizontal rules are ignored.  URLs are restricted
+    to http(s) and names are rendered as text so contributors can edit the
+    file without being able to inject markup into the page.
+    """
+    if not path.exists():
+        return []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        raise BuildError(f"无法读取 {display_path(path)}: {error}") from error
+
+    text = re.sub(r"<!--.*?(?:-->|$)", "", text, flags=re.DOTALL)
+    contributors: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for line_number, raw_line in enumerate(text.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line or line.startswith("#") or line in {"---", "***", "___"}:
+            continue
+        if line.startswith(("- ", "* ", "+ ")):
+            line = line[2:].strip()
+        if not line:
+            continue
+
+        match = CONTRIBUTOR_LINK_RE.fullmatch(line)
+        if match:
+            name = normalize(match.group(1))
+            url = match.group(2)
+            parsed = urlsplit(url)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise BuildError(
+                    f"{display_path(path)} 第 {line_number} 行：贡献者链接只支持 http(s)"
+                )
+        else:
+            if "](" in line:
+                raise BuildError(
+                    f"{display_path(path)} 第 {line_number} 行：链接格式应为 "
+                    "[名字](https://example.com)"
+                )
+            name = normalize(line)
+            url = ""
+
+        if not name:
+            continue
+        if len(name) > MAX_CONTRIBUTOR_NAME:
+            raise BuildError(
+                f"{display_path(path)} 第 {line_number} 行：名字请控制在 "
+                f"{MAX_CONTRIBUTOR_NAME} 个字符以内"
+            )
+        key = (name.casefold(), url)
+        if key in seen:
+            continue
+        seen.add(key)
+        contributors.append({"name": name, "url": url})
+    return contributors
 
 
 def load_course_metadata(path: Path) -> dict[str, Any]:
@@ -320,10 +384,34 @@ def render_contact_parts(config: dict[str, Any]) -> tuple[str, str]:
     return email_bullet, contact_link
 
 
+def render_contributors(contributors: list[dict[str, str]]) -> str:
+    if not contributors:
+        return '<p class="contributor-empty">还没有登记贡献者。</p>'
+    items: list[str] = []
+    for person in contributors:
+        name = html.escape(person["name"])
+        if person.get("url"):
+            items.append(
+                f'<a href="{html.escape(person["url"], quote=True)}" '
+                f'target="_blank" rel="noopener noreferrer">{name}</a>'
+            )
+        else:
+            items.append(name)
+    return (
+        '<p class="contributor-list">'
+        + '<span class="contributor-sep">、</span>'.join(items)
+        + "</p>"
+    )
+
+
 def render_site(
-    template: str, config: dict[str, Any], courses: list[dict[str, Any]]
+    template: str,
+    config: dict[str, Any],
+    courses: list[dict[str, Any]],
+    contributors: list[dict[str, str]] | None = None,
 ) -> str:
     email_bullet, contact_link = render_contact_parts(config)
+    contributors = contributors or []
     github_url = f"https://github.com/{config['repository']}"
     total_files = sum(course["file_count"] for course in courses)
     search_data = json.dumps(build_search_data(courses), ensure_ascii=False, separators=(",", ":"))
@@ -340,6 +428,7 @@ def render_site(
         "{{FILE_COUNT}}": str(total_files),
         "{{COURSE_INDEX}}": render_course_index(courses),
         "{{COURSES}}": render_course_sections(courses),
+        "{{CONTRIBUTORS}}": render_contributors(contributors),
         "{{SEARCH_DATA}}": search_data,
     }
     result = template
@@ -358,6 +447,7 @@ def build_site(
     template_path: Path = TEMPLATE_PATH,
     assets_dir: Path = ASSETS_DIR,
     config_path: Path = CONFIG_PATH,
+    contributors_path: Path = CONTRIBUTORS_PATH,
 ) -> list[dict[str, Any]]:
     config = load_config(config_path)
     try:
@@ -365,7 +455,8 @@ def build_site(
     except OSError as error:
         raise BuildError(f"无法读取 {template_path}: {error}") from error
     courses = scan_courses(materials_dir)
-    rendered = render_site(template, config, courses)
+    contributors = load_contributors(contributors_path)
+    rendered = render_site(template, config, courses, contributors)
 
     output_dir = output_dir.resolve()
     root = ROOT.resolve()

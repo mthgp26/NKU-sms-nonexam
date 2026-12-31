@@ -11,6 +11,7 @@
 - 课程名；
 - 文件内容说明；
 - 是否希望署名，以及署名名称；
+- 是否希望出现在贡献者名单中（可以留名字、昵称或匿名）；
 - 文件来源或授权情况（如为教师讲义，请先确认可以公开）。
 
 维护者会把资料手工放入对应课程目录。
@@ -21,8 +22,9 @@
 
 1. 在 `materials/` 下找到已有课程目录，把文件放进去。
 2. 如果是新课程，就在 `materials/` 下新建一个以课程名命名的目录，例如 `materials/实变函数/`，再把文件放进去。
-3. 不需要改名，也不需要手动修改首页；合并后页面会自动生成。
-4. 不要提交 `_site/` 目录，它是生成产物。
+3. 如果希望出现在站点底部的贡献者名单中，编辑根目录的 `CONTRIBUTORS.md`，按格式加上自己的名字。
+4. 不需要改名，也不需要手动修改首页；合并后页面会自动生成。
+5. 不要提交 `_site/` 目录，它是生成产物。
 
 在 GitHub 网页上操作时，可以进入 `materials/`，使用 **Add file → Upload files** 上传到现有课程目录；新课程可以先用 **Add file → Create new file** 在 `materials/` 下创建 `课程名/文件名`，再向该目录上传文件。使用 git 也可以：
 
@@ -36,6 +38,23 @@ git push origin add-materials
 ```
 
 然后在 GitHub 上打开 PR。
+
+## 添加贡献者名字
+
+站点底部的“贡献者名单”来自根目录的 [CONTRIBUTORS.md](CONTRIBUTORS.md)，由构建脚本实时读取。想自己加名字时，用 GitHub 编辑该文件即可：
+
+```markdown
+- 张三
+- [李四](https://example.com)
+- [GitHub 用户名](https://github.com/username)
+```
+
+- 每行一个人，保留前面的 `-`；
+- 只想显示名字、不想带链接也可以；
+- 排名不分先后，请只添加自己的名字，或已经征得同意的署名；
+- 通过 PR 修改后，合并时页面会自动更新；邮件投稿时在邮件中备注，维护者会代为加入。
+
+也可以在 GitHub 上直接点 [编辑 CONTRIBUTORS.md](https://github.com/mthgp26/NKU-sms-nonexam/edit/main/CONTRIBUTORS.md)。
 
 ## 课程目录约定
 

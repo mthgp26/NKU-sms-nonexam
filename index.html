@@ -26,6 +26,7 @@
         <ul class="notes">
           {{EMAIL_BULLET}}
           <li>PR 投稿：在 <a href="{{GITHUB_URL}}/tree/main/materials">GitHub 的 <code>materials/</code></a> 下添加文件；如果要开新课程，直接新建一个课程目录即可。步骤见 <a href="{{GITHUB_URL}}/blob/main/CONTRIBUTING.md">贡献指南</a>。</li>
+          <li>贡献者名单：如果想在页末的名单里加上名字，请在来稿邮件中备注；通过 PR 投稿时，直接编辑 <a href="{{GITHUB_URL}}/blob/main/CONTRIBUTORS.md">CONTRIBUTORS.md</a> 即可。</li>
           <li>只收录非考试类、允许公开的资料；考试真题、考试回忆题和考试答案不在范围内。</li>
           <li>如资料侵犯了你的权益，请通过 {{CONTACT_LINK}} 联系，我们会第一时间处理。</li>
           <li>如无特别注明，由分享者编写、演绎的部分使用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>，其余部分版权归属内容原作者。</li>
@@ -50,6 +51,12 @@
       <section class="section" id="courses">
         <h2>课程资料</h2>
         {{COURSES}}
+      </section>
+
+      <section class="section" id="contributors">
+        <h2>贡献者名单</h2>
+        {{CONTRIBUTORS}}
+        <p class="contributors-note">（排名不分先后）想在这里出现？<a href="{{GITHUB_URL}}/edit/main/CONTRIBUTORS.md">在 GitHub 上编辑 CONTRIBUTORS.md</a>，加上自己的名字；邮件投稿时也可以在邮件里备注。</p>
       </section>
 
       <footer class="site-footer">

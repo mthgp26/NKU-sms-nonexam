@@ -203,6 +203,8 @@ class RenderTests(unittest.TestCase):
         self.temp.file("课程/a.pdf")
         self.temp.file("课程/_course.json", b'{"title": "\xe8\xaf\xbe\xe7\xa8\x8b"}')
         self.temp.file("课程/.hidden.pdf")
+        contributors_path = self.temp.root / "CONTRIBUTORS.md"
+        contributors_path.write_text("- 测试贡献者\n", encoding="utf-8")
         output = self.temp.root / "out"
         courses = build_site.build_site(
             materials_dir=self.temp.materials,
@@ -210,13 +212,78 @@ class RenderTests(unittest.TestCase):
             template_path=ROOT / "index.html",
             assets_dir=ROOT / "assets",
             config_path=ROOT / "config" / "site.json",
+            contributors_path=contributors_path,
         )
         self.assertEqual(len(courses), 1)
         self.assertTrue((output / "index.html").is_file())
+        self.assertIn("测试贡献者", (output / "index.html").read_text(encoding="utf-8"))
         self.assertTrue((output / "assets" / "css" / "style.css").is_file())
         self.assertTrue((output / "materials" / "课程" / "a.pdf").is_file())
         self.assertFalse((output / "materials" / "课程" / "_course.json").exists())
         self.assertFalse((output / "materials" / "课程" / ".hidden.pdf").exists())
+
+
+class ContributorTests(unittest.TestCase):
+    def test_parse_contributors_and_ignore_comments(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "CONTRIBUTORS.md"
+            path.write_text(
+                "# 贡献者名单\n\n"
+                "<!--\n- 不应出现的人\n-->\n\n"
+                "- 张三\n"
+                "- [李四](https://example.com)\n"
+                "- [重复](https://example.com)\n"
+                "- [重复](https://example.com)\n"
+                "---\n"
+                "* 王五\n",
+                encoding="utf-8",
+            )
+            people = build_site.load_contributors(path)
+        self.assertEqual(
+            people,
+            [
+                {"name": "张三", "url": ""},
+                {"name": "李四", "url": "https://example.com"},
+                {"name": "重复", "url": "https://example.com"},
+                {"name": "王五", "url": ""},
+            ],
+        )
+
+    def test_missing_contributors_file_is_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "missing.md"
+            self.assertEqual(build_site.load_contributors(path), [])
+
+    def test_contributor_links_must_be_http(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "CONTRIBUTORS.md"
+            path.write_text("- [某人](ftp://example.com)\n", encoding="utf-8")
+            with self.assertRaises(build_site.BuildError):
+                build_site.load_contributors(path)
+
+    def test_contributor_names_are_escaped(self) -> None:
+        contributors = [{"name": "<b>张三</b>", "url": ""}]
+        rendered = build_site.render_contributors(contributors)
+        self.assertNotIn("<b>", rendered)
+        self.assertIn("&lt;b&gt;张三&lt;/b&gt;", rendered)
+
+    def test_page_includes_contributor_list_and_edit_link(self) -> None:
+        template = (ROOT / "index.html").read_text(encoding="utf-8")
+        config = build_site.load_config(ROOT / "config" / "site.json")
+        page = build_site.render_site(
+            template,
+            config,
+            [],
+            [
+                {"name": "张三", "url": ""},
+                {"name": "李四", "url": "https://example.com"},
+            ],
+        )
+        self.assertIn("贡献者名单", page)
+        self.assertIn("张三", page)
+        self.assertIn('href="https://example.com"', page)
+        self.assertIn("/edit/main/CONTRIBUTORS.md", page)
+        self.assertNotIn("还没有登记贡献者", page)
 
 
 class HelperTests(unittest.TestCase):

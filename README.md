@@ -4,7 +4,8 @@
 
 [在线浏览](https://mthgp26.github.io/NKU-sms-nonexam/) ·
 [GitHub](https://github.com/mthgp26/NKU-sms-nonexam) ·
-[投稿说明](CONTRIBUTING.md)
+[投稿说明](CONTRIBUTING.md) ·
+[贡献者名单](CONTRIBUTORS.md)
 
 本站按课程分区。每个课程目录里的文件会直接显示在页面中，原始文件名保持不变。支持 PDF、图片、Word、PPT、Excel、Markdown、压缩包等常见格式。
 
@@ -12,9 +13,10 @@
 
 ## 投稿方式
 
-- **邮件投稿**：请发送至 [pangticle2006@163.com](mailto:pangticle2006@163.com)，在邮件中注明课程名、文件说明和是否希望署名。由维护者手工整理进仓库。
+- **邮件投稿**：请发送至 [pangticle2006@163.com](mailto:pangticle2006@163.com)，在邮件中注明课程名、文件说明、是否希望署名，以及是否希望出现在贡献者名单中。由维护者手工整理进仓库。
 - **PR 投稿**：在仓库的 `materials/` 下添加文件，或新建一个课程目录。合并后 GitHub Actions 会自动重构页面并部署。
 - **新建课程**：直接在 `materials/` 下新建以课程名命名的目录。可选的 `_course.json` 可以设置显示名称、简介、搜索别名和排序；不写也可以。
+- **贡献者名单**：站点底部的名单来自根目录的 [CONTRIBUTORS.md](CONTRIBUTORS.md)。想添加自己的名字时，可以直接编辑该文件提交 PR，或在邮件里备注。
 
 文件应该放在课程目录内，不要直接放在 `materials/` 根目录。详细步骤和元数据示例见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [materials/README.md](materials/README.md)。
 
@@ -31,6 +33,7 @@
 
 ```text
 materials/              课程分区和实际资料
+CONTRIBUTORS.md         贡献者名单（站点底部自动显示）
 config/site.json        站点名称、仓库地址、投稿邮箱
 scripts/build_site.py   扫描课程目录并生成 _site/
 index.html              页面模板
