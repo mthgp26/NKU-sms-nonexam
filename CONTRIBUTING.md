@@ -20,18 +20,26 @@
 
 ### Pull Request
 
-熟悉 GitHub 的同学可以直接提交 PR。
+不需要仓库写权限，也不需要维护者把你加为 collaborator。只要有一个 GitHub 账号，先 [Fork 仓库](https://github.com/mthgp26/NKU-sms-nonexam/fork)，在你自己的副本里修改，再向原仓库提交 PR 即可。
 
-1. 在 `materials/` 下找到已有课程目录，把文件放进去。
-2. 如果是新课程，就在 `materials/` 下新建一个以课程名命名的目录，例如 `materials/实变函数/`，再把文件放进去。
+如果原仓库上看不到或点不了 **Add file**，这是正常现象：那个按钮只对仓库协作者显示。外部贡献者请使用 Fork，或者直接走上面的邮件投稿。
+
+Fork 后，在你自己副本的 `materials/` 中操作：
+
+1. 已有课程：进入对应课程目录，把文件放进去。
+2. 新课程：新建一个以课程名命名的目录，例如 `materials/实变函数/`，再把文件放进去。
 3. 如果需要为文件添加备注、教材标签或开课信息，在该课程目录下编辑 `_notes.json`，见下文。
 4. 如果希望出现在站点底部的贡献者名单中，编辑根目录的 `CONTRIBUTORS.md`，按格式加上自己的名字。
 5. 不需要改名，也不需要手动修改首页；合并后页面会自动生成。
 6. 不要提交 `_site/` 目录，它是生成产物。
 
-在 GitHub 网页上操作时，可以进入 `materials/`，使用 **Add file → Upload files** 上传到现有课程目录；新课程可以先用 **Add file → Create new file** 在 `materials/` 下创建 `课程名/文件名`，再向该目录上传文件。使用 git 也可以：
+在 GitHub 网页上操作时，进入你 **Fork 出来的仓库** 的 `materials/`，使用 **Add file → Upload files** 上传到现有课程目录；新课程可以先用 **Add file → Create new file** 在 `materials/` 下创建 `课程名/文件名`，再向该目录上传文件。上传完成后，在 GitHub 上用 **Compare & pull request**，或在原仓库的 **Pull requests → New pull request** 中选择你的 fork 作为来源，提交 PR。
+
+使用 git 也可以（先 Fork，再克隆自己的副本）：
 
 ```bash
+git clone https://github.com/<你的用户名>/NKU-sms-nonexam.git
+cd NKU-sms-nonexam
 git checkout -b add-materials
 mkdir -p "materials/实变函数"
 cp ~/your-file.pdf "materials/实变函数/"

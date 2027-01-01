@@ -4,6 +4,7 @@
 
 [在线浏览](https://mthgp26.github.io/NKU-sms-nonexam/) ·
 [GitHub](https://github.com/mthgp26/NKU-sms-nonexam) ·
+[Fork](https://github.com/mthgp26/NKU-sms-nonexam/fork) ·
 [投稿说明](CONTRIBUTING.md) ·
 [贡献者名单](CONTRIBUTORS.md)
 
@@ -14,11 +15,11 @@
 ## 投稿方式
 
 - **邮件投稿**：请发送至 [pangticle2006@163.com](mailto:pangticle2006@163.com)，在邮件中注明课程名、文件说明、是否希望署名，以及是否希望出现在贡献者名单中；如果希望标记教材、填写开课班级/老师或补充说明，也请一并注明。由维护者手工整理进仓库。
-- **PR 投稿**：在仓库的 `materials/` 下添加文件，或新建一个课程目录。合并后 GitHub Actions 会自动重构页面并部署。
+- **PR 投稿**：不需要仓库写权限，也不需要被加为 collaborator。先 [Fork](https://github.com/mthgp26/NKU-sms-nonexam/fork) 仓库，在自己的副本里向 `materials/` 添加文件或新建课程目录，再提交 Pull Request。合并后 GitHub Actions 会自动重构页面并部署。
 - **新建课程**：直接在 `materials/` 下新建以课程名命名的目录。可选的 `_course.json` 可以设置显示名称、简介、搜索别名和排序；不写也可以。
 - **文件备注**：每份文件可以带一条不超过 50 字的备注，显示在文件名后的灰色引用中。通过 PR 投稿时写进该课程目录的 `_notes.json`，通过邮件投稿时在邮件里说明即可；备注也会被首页索引搜索到。
 - **教材与开课信息**：在 `_notes.json` 中给教材写 `"tag": "教材"`；如果课程分大类/省身/数智班或老师不同，可以再写 `class`、`teacher` 和 `remark`。这些信息会显示在文件下方，也会被首页索引搜索到。
-- **贡献者名单**：站点底部的名单来自根目录的 [CONTRIBUTORS.md](CONTRIBUTORS.md)。想添加自己的名字时，可以直接编辑该文件提交 PR，或在邮件里备注。
+- **贡献者名单**：站点底部的名单来自根目录的 [CONTRIBUTORS.md](CONTRIBUTORS.md)。想添加自己的名字时，可以直接编辑该文件提交 PR（没有写权限时 GitHub 会提示先 Fork），或在邮件里备注。
 
 文件应该放在课程目录内，不要直接放在 `materials/` 根目录。详细步骤和元数据示例见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [materials/README.md](materials/README.md)。
 

@@ -25,7 +25,7 @@
         <p class="lead">{{SITE_DESCRIPTION}}</p>
         <ul class="notes">
           {{EMAIL_BULLET}}
-          <li>PR 投稿：在 <a href="{{GITHUB_URL}}/tree/main/materials">GitHub 的 <code>materials/</code></a> 下添加文件；如果要开新课程，直接新建一个课程目录即可。步骤见 <a href="{{GITHUB_URL}}/blob/main/CONTRIBUTING.md">贡献指南</a>。</li>
+          <li>PR 投稿：不需要仓库写权限。先 <a href="{{GITHUB_URL}}/fork">Fork 仓库</a>，在自己的副本里把文件放到 <code>materials/</code> 下（新课程直接新建一个课程目录），再发起 Pull Request；步骤见 <a href="{{GITHUB_URL}}/blob/main/CONTRIBUTING.md">贡献指南</a>。</li>
           <li>文件备注：每份文件可以带一条不超过 50 字的备注，显示在文件名后的灰色引用中；PR 投稿时写进该课程目录的 <code>_notes.json</code>，邮件投稿时在邮件里注明即可。</li>
           <li>教材与开课信息：教材可在 <code>_notes.json</code> 中标记 <code>"tag": "教材"</code>；分大类/省身/数智班或老师不同的课程，可再填写 <code>class</code>、<code>teacher</code> 和补充说明。</li>
           <li>贡献者名单：如果想在页末的名单里加上名字，请在来稿邮件中备注；通过 PR 投稿时，直接编辑 <a href="{{GITHUB_URL}}/blob/main/CONTRIBUTORS.md">CONTRIBUTORS.md</a> 即可。</li>
@@ -58,7 +58,7 @@
       <section class="section" id="contributors">
         <h2>贡献者名单</h2>
         {{CONTRIBUTORS}}
-        <p class="contributors-note">（排名不分先后）想在这里出现？<a href="{{GITHUB_URL}}/edit/main/CONTRIBUTORS.md">在 GitHub 上编辑 CONTRIBUTORS.md</a>，加上自己的名字；邮件投稿时也可以在邮件里备注。</p>
+        <p class="contributors-note">（排名不分先后）想在这里出现？<a href="{{GITHUB_URL}}/edit/main/CONTRIBUTORS.md">在 GitHub 上编辑 CONTRIBUTORS.md</a>，加上自己的名字；没有仓库写权限时 GitHub 会提示先 Fork；邮件投稿时也可以在邮件里备注。</p>
       </section>
 
       <footer class="site-footer">
