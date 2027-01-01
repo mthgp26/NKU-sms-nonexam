@@ -3,6 +3,6 @@ main = "src/index.mjs"
 compatibility_date = "2026-01-01"
 
 [vars]
-GITHUB_CLIENT_ID = ""
+GITHUB_CLIENT_ID = "Ov23liqoE9hXpN3UmYcF"
 ALLOWED_ORIGINS = "https://mthgp26.github.io"
 REDIRECT_URI = "https://mthgp26.github.io/NKU-sms-nonexam/upload.html"

@@ -2,6 +2,8 @@
 
 网页上传本身是静态页面，但登录 GitHub 需要一个很小的 OAuth 代理来换取访问令牌。GitHub 不允许浏览器直接完成 token 交换，而且 Client Secret 不能写进公开的静态页面。因此这里使用一个 Cloudflare Worker，只负责 OAuth 换 token，不保存 PDF。
 
+> **注意**：`config/site.json` 的 `upload_worker_url` 只接受 Worker 的 `https://...workers.dev` 地址。不要把 Client Secret、Client ID 或 Cloudflare API Token 填进这个字段。Client Secret 只放在 Cloudflare Worker 的 `GITHUB_CLIENT_SECRET` Secret 中。
+
 完成下面的配置后，上传流程是：
 
 1. 同学在 `upload.html` 登录 GitHub；

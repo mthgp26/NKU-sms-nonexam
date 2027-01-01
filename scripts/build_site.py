@@ -124,7 +124,10 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
     if upload_worker_url:
         parsed = urlsplit(upload_worker_url)
         if parsed.scheme != "https" or not parsed.netloc or parsed.query or parsed.fragment:
-            raise BuildError("config/site.json 的 upload_worker_url 必须是 https 地址")
+            raise BuildError(
+                "config/site.json 的 upload_worker_url 必须是 https 地址，例如 "
+                "https://xxx.workers.dev；不要填 Client Secret 或 API Token"
+            )
     config["upload_oauth_client_id"] = upload_client_id
     config["upload_worker_url"] = upload_worker_url
     return config
