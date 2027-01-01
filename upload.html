@@ -34,6 +34,12 @@
       </section>
 
       <form class="upload-form" id="upload-form" hidden>
+        <fieldset class="upload-signature" id="upload-contributor-field" hidden>
+          <label for="upload-contributor-name">贡献者署名（首次上传可选）</label>
+          <input id="upload-contributor-name" name="contributor-name" type="text" maxlength="80" autocomplete="off" placeholder="例如：张三或昵称">
+          <p class="form-hint">填写后会随本次 PR 加入贡献者名单；留空则不添加。这个账号以后上传时不会再询问。</p>
+        </fieldset>
+
         <fieldset>
           <label for="upload-file">PDF 文件</label>
           <input id="upload-file" name="file" type="file" accept=".pdf,application/pdf" required>
@@ -77,7 +83,13 @@
           </fieldset>
         </div>
 
-        <p class="form-hint">文件会放在所选课程目录下，并自动在 <code>_notes.json</code> 中记录教材标签、老师和班级。</p>
+        <fieldset>
+          <label for="upload-note">内容备注（选填，不超过 50 字）</label>
+          <input id="upload-note" name="note" type="text" maxlength="50" autocomplete="off" placeholder="例如：覆盖极限、连续与一致收敛的课堂笔记。">
+          <p class="form-hint">会显示在文件名下方；页面只显示一行，鼠标移上去可看完整内容。</p>
+        </fieldset>
+
+        <p class="form-hint">文件会放在所选课程目录下，并自动在 <code>_notes.json</code> 中记录教材标签、备注、老师和班级。</p>
 
         <button class="upload-button" id="upload-submit" type="submit">提交为 Pull Request</button>
       </form>

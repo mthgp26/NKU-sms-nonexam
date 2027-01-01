@@ -31,6 +31,9 @@
     newCourse: document.getElementById("upload-new-course"),
     teacher: document.getElementById("upload-teacher"),
     classroom: document.getElementById("upload-class"),
+    note: document.getElementById("upload-note"),
+    contributorField: document.getElementById("upload-contributor-field"),
+    contributorName: document.getElementById("upload-contributor-name"),
     submit: document.getElementById("upload-submit"),
     status: document.getElementById("upload-status"),
     result: document.getElementById("upload-result"),
@@ -197,14 +200,21 @@
     dom.login.hidden = false;
     dom.logout.hidden = true;
     dom.form.hidden = true;
+    dom.contributorField.hidden = true;
+    dom.contributorName.value = "";
     dom.loginState.textContent = message || "使用 GitHub 账号登录后即可上传。";
   }
 
-  function renderLoggedIn(user) {
+  function renderLoggedIn(user, showContributorPrompt) {
     currentUser = user;
     dom.login.hidden = true;
     dom.logout.hidden = false;
     dom.form.hidden = false;
+    dom.contributorField.hidden = !showContributorPrompt;
+    if (!showContributorPrompt) dom.contributorName.value = "";
+    dom.contributorName.placeholder = user.name
+      ? `例如：${user.name}`
+      : "例如：张三或昵称";
     dom.loginState.textContent = `已登录：${user.login}`;
   }
 
@@ -215,7 +225,9 @@
     }
     try {
       const user = await fetchCurrentUser();
-      renderLoggedIn(user);
+      dom.loginState.textContent = "正在检查账号贡献记录…";
+      const hasContribution = await accountHasContribution(user.login);
+      renderLoggedIn(user, !hasContribution);
     } catch (error) {
       if (error instanceof GitHubError && error.status === 401) {
         clearSession();
@@ -371,6 +383,22 @@
     return teacher;
   }
 
+  function validateNote(value) {
+    const note = collapseWhitespace(value);
+    if (note.length > 50) throw new Error("内容备注不能超过 50 个字符。");
+    return note;
+  }
+
+  function validateContributorName(value) {
+    const name = collapseWhitespace(value);
+    if (!name) return "";
+    if (name.length > 80) throw new Error("贡献者署名不能超过 80 个字符。");
+    if (/[\[\]\u0000-\u001f\u007f]/.test(name)) {
+      throw new Error("贡献者署名不能包含方括号或控制字符。");
+    }
+    return name;
+  }
+
   function validateClassroom(value) {
     if (!value) return "";
     if (!["大类", "省身", "数智"].includes(value)) {
@@ -444,6 +472,51 @@
       throw new Error("仓库中的 _notes.json 必须是一个 JSON 对象。");
     }
     return notes;
+  }
+
+  function contributorTextHasLogin(text, login) {
+    const target = String(login || "").toLowerCase();
+    const pattern =
+      /https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9-]+)(?:[/?#][^\s)]*)?/gi;
+    let match;
+    while ((match = pattern.exec(text)) !== null) {
+      if (match[1].toLowerCase() === target) return true;
+    }
+    return false;
+  }
+
+  async function fetchContributorText(owner, repo) {
+    const response = await githubRequest(
+      `/repos/${owner}/${repo}/contents/CONTRIBUTORS.md?ref=main`,
+      { allowStatus: [404] },
+    );
+    if (response.status === 404) return null;
+    if (!response.data || typeof response.data.content !== "string") {
+      throw new Error("仓库中的 CONTRIBUTORS.md 读取失败。");
+    }
+    return decodeBase64Text(response.data.content);
+  }
+
+  async function accountHasContribution(login) {
+    try {
+      const contributorText = await fetchContributorText(upstreamOwner, upstreamRepo);
+      if (contributorText && contributorTextHasLogin(contributorText, login)) {
+        return true;
+      }
+    } catch (error) {
+      console.warn("Could not check CONTRIBUTORS.md", error);
+    }
+
+    try {
+      const response = await githubRequest(
+        `/repos/${upstreamOwner}/${upstreamRepo}/commits?author=${encodeURIComponent(login)}&per_page=1`,
+        { allowStatus: [409] },
+      );
+      return response.status === 200 && Array.isArray(response.data) && response.data.length > 0;
+    } catch (error) {
+      console.warn("Could not check commit history", error);
+      return false;
+    }
   }
 
   async function ensureFork(login) {
@@ -572,6 +645,11 @@
       const fileName = validateFileName(file.name);
       const teacher = validateTeacher(dom.teacher.value);
       const classroom = validateClassroom(dom.classroom.value);
+      const note = validateNote(dom.note.value);
+      const contributorFieldShown = !dom.contributorField.hidden;
+      const contributorName = contributorFieldShown
+        ? validateContributorName(dom.contributorName.value)
+        : "";
 
       const user = currentUser || (await fetchCurrentUser());
       if (!user || !user.login) throw new Error("无法确认 GitHub 账号。");
@@ -620,10 +698,28 @@
       setStatus("正在读取现有文件信息…");
       const notes = await loadExistingNotes(targetOwner, targetRepo, courseName);
       const noteEntry = { tag: isTextbook ? "教材" : "课程衍生" };
+      if (note) noteEntry.note = note;
       if (teacher) noteEntry.teacher = teacher;
       if (classroom) noteEntry.class = classroom;
       notes[fileName] = noteEntry;
       const notesText = `${JSON.stringify(notes, null, 2)}\n`;
+
+      let contributorText = null;
+      let addedContributorName = "";
+      if (contributorName) {
+        setStatus("正在读取贡献者名单…");
+        const existingContributors = await fetchContributorText(targetOwner, targetRepo);
+        if (existingContributors === null) {
+          throw new Error("仓库中找不到 CONTRIBUTORS.md，请联系维护者。");
+        }
+        if (!contributorTextHasLogin(existingContributors, user.login)) {
+          const lineEnding = existingContributors.endsWith("\n") ? "" : "\n";
+          contributorText =
+            `${existingContributors}${lineEnding}` +
+            `- [${contributorName}](https://github.com/${user.login})\n`;
+          addedContributorName = contributorName;
+        }
+      }
 
       setStatus("正在读取 PDF（大文件可能需要一点时间）…");
       const pdfBase64 = await fileToBase64(file);
@@ -642,28 +738,47 @@
         notesText,
         "utf-8",
       );
+      let contributorBlobSha = "";
+      if (contributorText) {
+        setStatus("正在更新贡献者名单…");
+        contributorBlobSha = await createBlob(
+          targetOwner,
+          targetRepo,
+          contributorText,
+          "utf-8",
+        );
+      }
 
       setStatus("正在创建提交…");
+      const treeEntries = [
+        {
+          path: filePath,
+          mode: "100644",
+          type: "blob",
+          sha: pdfBlobSha,
+        },
+        {
+          path: notesPath,
+          mode: "100644",
+          type: "blob",
+          sha: notesBlobSha,
+        },
+      ];
+      if (contributorBlobSha) {
+        treeEntries.push({
+          path: "CONTRIBUTORS.md",
+          mode: "100644",
+          type: "blob",
+          sha: contributorBlobSha,
+        });
+      }
       const treeResponse = await githubRequest(
         `/repos/${targetOwner}/${targetRepo}/git/trees`,
         {
           method: "POST",
           data: {
             base_tree: baseTreeSha,
-            tree: [
-              {
-                path: filePath,
-                mode: "100644",
-                type: "blob",
-                sha: pdfBlobSha,
-              },
-              {
-                path: notesPath,
-                mode: "100644",
-                type: "blob",
-                sha: notesBlobSha,
-              },
-            ],
+            tree: treeEntries,
           },
         },
       );
@@ -691,6 +806,9 @@
 
       const teacherLabel = teacher || "未填写";
       const classLabel = classroom || "未区分";
+      const contributorLabel = contributorFieldShown
+        ? addedContributorName || "未填写"
+        : "已有贡献，未重复询问";
       const body = [
         "这个 PR 通过网页上传表单生成，等待维护者审批合并。",
         "",
@@ -698,8 +816,10 @@
         `- 文件：${fileName}`,
         `- 是否为教材：${isTextbook ? "是" : "否"}`,
         `- 教材标签：${noteEntry.tag}`,
+        `- 内容备注：${note || "未填写"}`,
         `- 开课老师：${teacherLabel}`,
         `- 开课班级：${classLabel}`,
+        `- 贡献者署名：${contributorLabel}`,
         `- 上传者：@${user.login}`,
         "",
         "合并后 GitHub Actions 会自动构建并部署站点。",
@@ -721,6 +841,10 @@
 
       setStatus("");
       showSuccess(pullResponse.data);
+      if (contributorFieldShown) {
+        dom.contributorField.hidden = true;
+        dom.contributorName.value = "";
+      }
       dom.form.reset();
       updateNewCourseVisibility();
     } catch (error) {

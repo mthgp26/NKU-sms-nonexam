@@ -568,6 +568,16 @@ def render_upload_bullet(config: dict[str, Any]) -> str:
     )
 
 
+def render_upload_cta(config: dict[str, Any]) -> str:
+    if not (config.get("upload_oauth_client_id") and config.get("upload_worker_url")):
+        return ""
+    return (
+        '<p class="upload-cta">'
+        '<a class="upload-button" href="upload.html">上传资料</a>'
+        "</p>"
+    )
+
+
 def render_upload_page(template: str, config: dict[str, Any]) -> str:
     github_url = f"https://github.com/{config['repository']}"
     upload_config = {
@@ -611,6 +621,7 @@ def render_site(
         "{{GITHUB_URL}}": html.escape(github_url, quote=True),
         "{{EMAIL_BULLET}}": email_bullet,
         "{{UPLOAD_BULLET}}": render_upload_bullet(config),
+        "{{UPLOAD_CTA}}": render_upload_cta(config),
         "{{CONTACT_LINK}}": contact_link,
         "{{COURSE_COUNT}}": str(len(courses)),
         "{{FILE_COUNT}}": str(total_files),

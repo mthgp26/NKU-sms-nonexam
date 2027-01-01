@@ -15,7 +15,7 @@
 
 ## 投稿方式
 
-- **网页上传**：打开[上传页面](https://mthgp26.github.io/NKU-sms-nonexam/upload.html)，用 GitHub 账号登录后选择 PDF，填写“是否为教材”、可选的开课老师/班级，并选择已有课程或新建课程。提交后会自动创建 Pull Request，等待维护者审批合并。
+- **网页上传**：打开[上传页面](https://mthgp26.github.io/NKU-sms-nonexam/upload.html)，用 GitHub 账号登录后选择 PDF，填写“是否为教材”，可选填 50 字以内的内容备注、开课老师/班级，并选择已有课程或新建课程。首次上传且账号还没有可识别贡献时，会显示一次贡献者署名栏；填写后会自动加入贡献者名单。提交后会自动创建 Pull Request，等待维护者审批合并。
 - **邮件投稿**：请发送至 [pangticle2006@163.com](mailto:pangticle2006@163.com)，在邮件中注明课程名、文件说明、是否希望署名，以及是否希望出现在贡献者名单中；如果希望标记教材、填写开课班级/老师或补充说明，也请一并注明。由维护者手工整理进仓库。
 - **PR 投稿**：不需要仓库写权限，也不需要被加为 collaborator。先 [Fork](https://github.com/mthgp26/NKU-sms-nonexam/fork) 仓库，在自己的副本里向 `materials/` 添加文件或新建课程目录，再提交 Pull Request。合并后 GitHub Actions 会自动重构页面并部署。
 - **新建课程**：直接在 `materials/` 下新建以课程名命名的目录。可选的 `_course.json` 可以设置显示名称、简介、搜索别名和排序；不写也可以。

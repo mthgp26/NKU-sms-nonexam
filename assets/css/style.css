@@ -430,6 +430,16 @@ code {
   display: none !important;
 }
 
+.upload-cta {
+  margin: 18px 0 22px;
+}
+
+.upload-cta .upload-button {
+  display: inline-block;
+  padding: 9px 18px;
+  font-size: 0.92rem;
+}
+
 .upload-note {
   margin: 0 0 18px;
   padding-left: 10px;
@@ -507,6 +517,12 @@ code {
 
 .upload-form > .upload-button {
   margin-top: 8px;
+}
+
+.upload-form fieldset.upload-signature {
+  padding: 12px 14px;
+  border-left: 3px solid #2e7d5b;
+  background: #f6fbf8;
 }
 
 .upload-form fieldset {

@@ -375,11 +375,14 @@ class UploadTests(unittest.TestCase):
         config["upload_worker_url"] = ""
         page = build_site.render_site(self.index_template, config, [])
         self.assertNotIn("upload.html", page)
+        self.assertNotIn('class="upload-cta"', page)
 
         config["upload_oauth_client_id"] = "Iv1.example"
         config["upload_worker_url"] = "https://worker.example.workers.dev"
         page = build_site.render_site(self.index_template, config, [])
         self.assertIn('href="upload.html"', page)
+        self.assertIn('class="upload-cta"', page)
+        self.assertIn(">上传资料</a>", page)
         self.assertIn("使用 GitHub 账号登录", page)
 
     def test_upload_page_contains_form_and_config(self) -> None:
@@ -390,6 +393,10 @@ class UploadTests(unittest.TestCase):
         self.assertNotIn("{{", page)
         self.assertIn('id="upload-form"', page)
         self.assertIn('name="is-textbook"', page)
+        self.assertIn('id="upload-note"', page)
+        self.assertIn('maxlength="50"', page)
+        self.assertIn('id="upload-contributor-field"', page)
+        self.assertIn('id="upload-contributor-name"', page)
         self.assertIn('value="大类"', page)
         self.assertIn('"clientId":"Iv1.example"', page)
         self.assertIn('"workerUrl":"https://worker.example.workers.dev"', page)
