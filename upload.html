@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>上传资料 · {{SITE_TITLE}}</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="assets/css/style.css">
+  </head>
+  <body>
+    <div class="page upload-page">
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="./">资料库</a>
+        <span aria-hidden="true"> › </span>
+        <span>上传资料</span>
+      </nav>
+
+      <h1>上传资料</h1>
+      <p class="lead">上传 PDF 并补充文件信息。提交后会在 GitHub 上创建一个 Pull Request，维护者审批合并后资料才会进入站点。</p>
+      <p class="upload-note">上传需要登录 GitHub；你的账号不需要这个仓库的写权限。文件只通过 Pull Request 提交，不会直接修改主分支。没有 GitHub 账号的话，可以使用<a href="./">资料库首页</a>上的邮件投稿方式。</p>
+
+      <div class="upload-warning" id="upload-config-warning" hidden>
+        上传登录尚未配置。请维护者先完成 <a href="{{GITHUB_URL}}/blob/main/UPLOAD_SETUP.md">UPLOAD_SETUP.md</a> 中的 GitHub OAuth App 和 Cloudflare Worker 配置。
+      </div>
+
+      <div class="upload-warning" id="upload-error" hidden></div>
+      <noscript><p class="upload-warning">上传功能需要 JavaScript。</p></noscript>
+
+      <section class="upload-auth" aria-live="polite">
+        <p id="upload-login-state">正在检查 GitHub 登录状态…</p>
+        <button class="upload-button" id="upload-login" type="button" hidden>使用 GitHub 登录</button>
+        <button class="upload-link-button" id="upload-logout" type="button" hidden>退出登录</button>
+      </section>
+
+      <form class="upload-form" id="upload-form" hidden>
+        <fieldset>
+          <label for="upload-file">PDF 文件</label>
+          <input id="upload-file" name="file" type="file" accept=".pdf,application/pdf" required>
+          <p class="form-hint">仅支持 PDF，单个文件不超过 100 MB；文件名会保持原样。</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>是否为教材（必选）</legend>
+          <div class="radio-row">
+            <label class="radio-label"><input type="radio" name="is-textbook" value="yes" required> 是，教材</label>
+            <label class="radio-label"><input type="radio" name="is-textbook" value="no"> 否，课程衍生</label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <label for="upload-course">课程分区（必选）</label>
+          <select id="upload-course" name="course" required disabled>
+            <option value="">正在加载课程…</option>
+          </select>
+
+          <div class="new-course-field" id="upload-new-course-wrap" hidden>
+            <label for="upload-new-course">新课程名称</label>
+            <input id="upload-new-course" name="new-course" type="text" maxlength="80" autocomplete="off" placeholder="例如：实变函数">
+            <p class="form-hint">新课程会在 PR 合并后成为之后的课程选项。</p>
+          </div>
+        </fieldset>
+
+        <div class="form-row">
+          <fieldset>
+            <label for="upload-teacher">开课老师（可选）</label>
+            <input id="upload-teacher" name="teacher" type="text" maxlength="40" autocomplete="off" placeholder="例如：张老师">
+          </fieldset>
+          <fieldset>
+            <label for="upload-class">开课班级（可选）</label>
+            <select id="upload-class" name="class">
+              <option value="">空（没有开课班级区别）</option>
+              <option value="大类">大类</option>
+              <option value="省身">省身</option>
+              <option value="数智">数智</option>
+            </select>
+          </fieldset>
+        </div>
+
+        <p class="form-hint">文件会放在所选课程目录下，并自动在 <code>_notes.json</code> 中记录教材标签、老师和班级。</p>
+
+        <button class="upload-button" id="upload-submit" type="submit">提交为 Pull Request</button>
+      </form>
+
+      <p class="upload-status" id="upload-status" role="status" aria-live="polite"></p>
+      <div class="upload-result" id="upload-result" hidden></div>
+
+      <p class="upload-back"><a href="./">← 返回资料库</a></p>
+
+      <footer class="site-footer">
+        <p>{{SITE_TITLE}} · <a href="{{GITHUB_URL}}">GitHub</a></p>
+        <p>文件通过 GitHub Pull Request 提交，维护者合并后自动部署。</p>
+      </footer>
+    </div>
+
+    <script id="upload-config" type="application/json">{{UPLOAD_CONFIG_JSON}}</script>
+    <script src="assets/js/upload.js"></script>
+  </body>
+</html>

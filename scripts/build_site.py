@@ -30,6 +30,7 @@ from urllib.parse import quote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "site.json"
 TEMPLATE_PATH = ROOT / "index.html"
+UPLOAD_TEMPLATE_PATH = ROOT / "upload.html"
 MATERIALS_DIR = ROOT / "materials"
 CONTRIBUTORS_PATH = ROOT / "CONTRIBUTORS.md"
 ASSETS_DIR = ROOT / "assets"
@@ -112,6 +113,20 @@ def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
     profile = config.get("github_profile")
     if profile and not isinstance(profile, str):
         raise BuildError("config/site.json 的 github_profile 必须是字符串")
+    upload_client_id = config.get("upload_oauth_client_id", "")
+    upload_worker_url = config.get("upload_worker_url", "")
+    if not isinstance(upload_client_id, str) or not isinstance(upload_worker_url, str):
+        raise BuildError("config/site.json 的 upload_oauth_client_id 和 upload_worker_url 必须是字符串")
+    upload_client_id = upload_client_id.strip()
+    upload_worker_url = upload_worker_url.strip().rstrip("/")
+    if bool(upload_client_id) != bool(upload_worker_url):
+        raise BuildError("config/site.json 的 upload_oauth_client_id 和 upload_worker_url 必须同时填写")
+    if upload_worker_url:
+        parsed = urlsplit(upload_worker_url)
+        if parsed.scheme != "https" or not parsed.netloc or parsed.query or parsed.fragment:
+            raise BuildError("config/site.json 的 upload_worker_url 必须是 https 地址")
+    config["upload_oauth_client_id"] = upload_client_id
+    config["upload_worker_url"] = upload_worker_url
     return config
 
 
@@ -540,6 +555,39 @@ def render_contributors(contributors: list[dict[str, str]]) -> str:
     )
 
 
+def render_upload_bullet(config: dict[str, Any]) -> str:
+    if not (config.get("upload_oauth_client_id") and config.get("upload_worker_url")):
+        return ""
+    return (
+        "<li>网页上传："
+        '<a href="upload.html">打开上传表单</a>'
+        "（使用 GitHub 账号登录；仅支持 PDF，提交后生成 Pull Request，等待维护者审批合并）。</li>"
+    )
+
+
+def render_upload_page(template: str, config: dict[str, Any]) -> str:
+    github_url = f"https://github.com/{config['repository']}"
+    upload_config = {
+        "repository": config["repository"],
+        "clientId": config.get("upload_oauth_client_id", ""),
+        "workerUrl": config.get("upload_worker_url", ""),
+    }
+    upload_json = json.dumps(upload_config, ensure_ascii=False, separators=(",", ":"))
+    upload_json = upload_json.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    replacements = {
+        "{{SITE_TITLE}}": html.escape(config["title"]),
+        "{{GITHUB_URL}}": html.escape(github_url, quote=True),
+        "{{UPLOAD_CONFIG_JSON}}": upload_json,
+    }
+    result = template
+    for placeholder, value in replacements.items():
+        result = result.replace(placeholder, value)
+    leftover = re.findall(r"\{\{[A-Z0-9_]+\}\}", result)
+    if leftover:
+        raise BuildError(f"upload.html 中有未替换的占位符：{', '.join(sorted(set(leftover)))}")
+    return result
+
+
 def render_site(
     template: str,
     config: dict[str, Any],
@@ -559,6 +607,7 @@ def render_site(
         "{{SITE_URL}}": html.escape(config["site_url"], quote=True),
         "{{GITHUB_URL}}": html.escape(github_url, quote=True),
         "{{EMAIL_BULLET}}": email_bullet,
+        "{{UPLOAD_BULLET}}": render_upload_bullet(config),
         "{{CONTACT_LINK}}": contact_link,
         "{{COURSE_COUNT}}": str(len(courses)),
         "{{FILE_COUNT}}": str(total_files),
@@ -581,6 +630,7 @@ def build_site(
     materials_dir: Path = MATERIALS_DIR,
     output_dir: Path = SITE_DIR,
     template_path: Path = TEMPLATE_PATH,
+    upload_template_path: Path = UPLOAD_TEMPLATE_PATH,
     assets_dir: Path = ASSETS_DIR,
     config_path: Path = CONFIG_PATH,
     contributors_path: Path = CONTRIBUTORS_PATH,
@@ -588,11 +638,13 @@ def build_site(
     config = load_config(config_path)
     try:
         template = template_path.read_text(encoding="utf-8")
+        upload_template = upload_template_path.read_text(encoding="utf-8")
     except OSError as error:
-        raise BuildError(f"无法读取 {template_path}: {error}") from error
+        raise BuildError(f"无法读取页面模板: {error}") from error
     courses = scan_courses(materials_dir)
     contributors = load_contributors(contributors_path)
     rendered = render_site(template, config, courses, contributors)
+    rendered_upload = render_upload_page(upload_template, config)
 
     output_dir = output_dir.resolve()
     root = ROOT.resolve()
@@ -613,6 +665,19 @@ def build_site(
     if (ROOT / ".nojekyll").exists():
         shutil.copy2(ROOT / ".nojekyll", output_dir / ".nojekyll")
     (output_dir / "index.html").write_text(rendered, encoding="utf-8")
+    (output_dir / "upload.html").write_text(rendered_upload, encoding="utf-8")
+    course_options = [
+        {
+            "dir": course["dir_name"],
+            "title": course["title"],
+            "file_count": course["file_count"],
+        }
+        for course in courses
+    ]
+    (output_dir / "courses.json").write_text(
+        json.dumps(course_options, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
     return courses
 
 

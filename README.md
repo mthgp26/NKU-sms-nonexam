@@ -3,6 +3,7 @@
 由南开大学数学科学学院学生自发维护的非考试类学习资料汇总。
 
 [在线浏览](https://mthgp26.github.io/NKU-sms-nonexam/) ·
+[网页上传](https://mthgp26.github.io/NKU-sms-nonexam/upload.html) ·
 [GitHub](https://github.com/mthgp26/NKU-sms-nonexam) ·
 [Fork](https://github.com/mthgp26/NKU-sms-nonexam/fork) ·
 [投稿说明](CONTRIBUTING.md) ·
@@ -14,6 +15,7 @@
 
 ## 投稿方式
 
+- **网页上传**：打开[上传页面](https://mthgp26.github.io/NKU-sms-nonexam/upload.html)，用 GitHub 账号登录后选择 PDF，填写“是否为教材”、可选的开课老师/班级，并选择已有课程或新建课程。提交后会自动创建 Pull Request，等待维护者审批合并。
 - **邮件投稿**：请发送至 [pangticle2006@163.com](mailto:pangticle2006@163.com)，在邮件中注明课程名、文件说明、是否希望署名，以及是否希望出现在贡献者名单中；如果希望标记教材、填写开课班级/老师或补充说明，也请一并注明。由维护者手工整理进仓库。
 - **PR 投稿**：不需要仓库写权限，也不需要被加为 collaborator。先 [Fork](https://github.com/mthgp26/NKU-sms-nonexam/fork) 仓库，在自己的副本里向 `materials/` 添加文件或新建课程目录，再提交 Pull Request。合并后 GitHub Actions 会自动重构页面并部署。
 - **新建课程**：直接在 `materials/` 下新建以课程名命名的目录。可选的 `_course.json` 可以设置显示名称、简介、搜索别名和排序；不写也可以。
@@ -22,6 +24,8 @@
 - **贡献者名单**：站点底部的名单来自根目录的 [CONTRIBUTORS.md](CONTRIBUTORS.md)。想添加自己的名字时，可以直接编辑该文件提交 PR（没有写权限时 GitHub 会提示先 Fork），或在邮件里备注。
 
 文件应该放在课程目录内，不要直接放在 `materials/` 根目录。详细步骤和元数据示例见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [materials/README.md](materials/README.md)。
+
+网页上传需要一次性配置 GitHub OAuth App 和一个很小的 Cloudflare Worker，步骤见 [UPLOAD_SETUP.md](UPLOAD_SETUP.md)。
 
 ## 索引
 
@@ -37,10 +41,13 @@
 ```text
 materials/              课程分区和实际资料
 CONTRIBUTORS.md         贡献者名单（站点底部自动显示）
-config/site.json        站点名称、仓库地址、投稿邮箱
+config/site.json        站点名称、仓库地址、投稿邮箱、网页上传配置
 scripts/build_site.py   扫描课程目录并生成 _site/
 index.html              页面模板
-assets/                 样式和索引脚本
+upload.html             网页上传表单模板
+UPLOAD_SETUP.md         网页上传的 OAuth/Worker 配置说明
+oauth-worker/           OAuth token 交换用的 Cloudflare Worker
+assets/                 样式、索引脚本和上传脚本
 tests/                  构建测试
 .github/workflows/      构建部署与 PR 校验
 _site/                  生成的静态站点（不提交）
@@ -61,6 +68,12 @@ python3 -m http.server --directory _site 8000
 
 ```bash
 python3 -m unittest discover -s tests -v
+```
+
+如果本地有 Node，还可以运行网页上传的 Worker 测试：
+
+```bash
+node tests/test_oauth_worker.mjs
 ```
 
 ## 部署

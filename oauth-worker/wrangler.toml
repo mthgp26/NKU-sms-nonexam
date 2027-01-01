@@ -1,0 +1,8 @@
+name = "nku-sms-oauth"
+main = "src/index.mjs"
+compatibility_date = "2026-01-01"
+
+[vars]
+GITHUB_CLIENT_ID = ""
+ALLOWED_ORIGINS = "https://mthgp26.github.io"
+REDIRECT_URI = "https://mthgp26.github.io/NKU-sms-nonexam/upload.html"

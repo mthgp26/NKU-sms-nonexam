@@ -22,8 +22,14 @@ jobs:
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
 
+      - name: Run OAuth worker tests
+        run: node tests/test_oauth_worker.mjs
+
       - name: Build site
         run: python3 scripts/build_site.py
 
-      - name: Check browser JavaScript syntax
-        run: node --check assets/js/app.js
+      - name: Check JavaScript syntax
+        run: |
+          node --check assets/js/app.js
+          node --check assets/js/upload.js
+          node --check oauth-worker/src/index.mjs

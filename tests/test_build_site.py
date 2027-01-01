@@ -349,10 +349,76 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(len(courses), 1)
         self.assertTrue((output / "index.html").is_file())
         self.assertIn("测试贡献者", (output / "index.html").read_text(encoding="utf-8"))
+        self.assertTrue((output / "upload.html").is_file())
+        self.assertTrue((output / "courses.json").is_file())
+        self.assertEqual(
+            json.loads((output / "courses.json").read_text(encoding="utf-8")),
+            [{"dir": "课程", "title": "课程", "file_count": 1}],
+        )
         self.assertTrue((output / "assets" / "css" / "style.css").is_file())
+        self.assertTrue((output / "assets" / "js" / "upload.js").is_file())
         self.assertTrue((output / "materials" / "课程" / "a.pdf").is_file())
         self.assertFalse((output / "materials" / "课程" / "_course.json").exists())
         self.assertFalse((output / "materials" / "课程" / ".hidden.pdf").exists())
+
+
+class UploadTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.config = build_site.load_config(ROOT / "config" / "site.json")
+        cls.index_template = (ROOT / "index.html").read_text(encoding="utf-8")
+        cls.upload_template = (ROOT / "upload.html").read_text(encoding="utf-8")
+
+    def test_upload_bullet_is_hidden_without_oauth_config(self) -> None:
+        config = dict(self.config)
+        config["upload_oauth_client_id"] = ""
+        config["upload_worker_url"] = ""
+        page = build_site.render_site(self.index_template, config, [])
+        self.assertNotIn("upload.html", page)
+
+        config["upload_oauth_client_id"] = "Iv1.example"
+        config["upload_worker_url"] = "https://worker.example.workers.dev"
+        page = build_site.render_site(self.index_template, config, [])
+        self.assertIn('href="upload.html"', page)
+        self.assertIn("使用 GitHub 账号登录", page)
+
+    def test_upload_page_contains_form_and_config(self) -> None:
+        config = dict(self.config)
+        config["upload_oauth_client_id"] = "Iv1.example"
+        config["upload_worker_url"] = "https://worker.example.workers.dev"
+        page = build_site.render_upload_page(self.upload_template, config)
+        self.assertNotIn("{{", page)
+        self.assertIn('id="upload-form"', page)
+        self.assertIn('name="is-textbook"', page)
+        self.assertIn('value="大类"', page)
+        self.assertIn('"clientId":"Iv1.example"', page)
+        self.assertIn('"workerUrl":"https://worker.example.workers.dev"', page)
+
+    def test_upload_config_requires_both_values(self) -> None:
+        base = dict(self.config)
+        for key in ("upload_oauth_client_id", "upload_worker_url"):
+            base[key] = ""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "site.json"
+            path.write_text(
+                json.dumps({**base, "upload_oauth_client_id": "Iv1.example"}),
+                encoding="utf-8",
+            )
+            with self.assertRaises(build_site.BuildError):
+                build_site.load_config(path)
+
+            path.write_text(
+                json.dumps(
+                    {
+                        **base,
+                        "upload_oauth_client_id": "Iv1.example",
+                        "upload_worker_url": "http://worker.example.workers.dev",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(build_site.BuildError):
+                build_site.load_config(path)
 
 
 class ContributorTests(unittest.TestCase):

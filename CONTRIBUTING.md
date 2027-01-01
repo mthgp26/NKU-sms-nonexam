@@ -1,8 +1,24 @@
 # 参与贡献
 
-谢谢你想为南开数院资料库添一份资料。投稿不需要改名、填表或运行脚本；文件按课程目录放好即可。
+谢谢你想为南开数院资料库添一份资料。投稿不需要改名或运行脚本；可以直接使用网页上传、邮件或者 PR。
 
 ## 投稿方式
+
+### 网页上传（推荐）
+
+打开[上传页面](https://mthgp26.github.io/NKU-sms-nonexam/upload.html)，用 GitHub 账号登录即可。上传者不需要仓库写权限，文件通过 Pull Request 提交，维护者合并前不会进入主分支。
+
+需要填写：
+
+- PDF 文件（仅支持 PDF，单个文件不超过 100 MB）；
+- 是否为教材（必选）；
+- 课程分区：选择已有课程，或填写新课程名称；
+- 开课班级（可选：空、大类、省身、数智）；
+- 开课老师（可选）。
+
+提交后网页会自动创建 Pull Request。你在 GitHub 上合并 PR 即完成审批，随后 GitHub Actions 会自动构建并部署。新建的课程在 PR 合并后也会成为之后的课程选项。
+
+网页上传的管理员一次性配置见 [UPLOAD_SETUP.md](UPLOAD_SETUP.md)。
 
 ### 邮件
 
@@ -22,7 +38,7 @@
 
 不需要仓库写权限，也不需要维护者把你加为 collaborator。只要有一个 GitHub 账号，先 [Fork 仓库](https://github.com/mthgp26/NKU-sms-nonexam/fork)，在你自己的副本里修改，再向原仓库提交 PR 即可。
 
-如果原仓库上看不到或点不了 **Add file**，这是正常现象：那个按钮只对仓库协作者显示。外部贡献者请使用 Fork，或者直接走上面的邮件投稿。
+如果原仓库上看不到或点不了 **Add file**，这是正常现象：那个按钮只对仓库协作者显示。外部贡献者请使用 Fork，或者直接使用上面的网页上传/邮件投稿。
 
 Fork 后，在你自己副本的 `materials/` 中操作：
 
@@ -162,6 +178,13 @@ git push origin add-materials
 ```bash
 python3 scripts/build_site.py
 python3 -m unittest discover -s tests -v
+```
+
+如果本地有 Node，也可以运行网页上传相关的语法和 Worker 测试：
+
+```bash
+node --check assets/js/upload.js
+node tests/test_oauth_worker.mjs
 ```
 
 生成的 `_site/` 是预览目录，不需要提交。
